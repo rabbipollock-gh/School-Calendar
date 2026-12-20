@@ -9,7 +9,7 @@ A React + Vite single-page application for building and exporting Jewish school 
 - **React 19** with hooks and context
 - **Vite 8** (build tool)
 - **Tailwind CSS 4** (utility classes)
-- **jsPDF 4** — PDF generation (all 6 styles)
+- **jsPDF 4** — PDF generation
 - **pdf.js (CDN, v3.11.174)** — PDF canvas preview (cross-browser, including Safari)
 - **pptxgenjs** — PowerPoint export
 - **lz-string** — URL compression for share links
@@ -38,16 +38,11 @@ Context exposes:
 - Each event: `{ id, category, label, time?, color?, banner? }`
 - Categories: `{ id, name, color, icon, visible, deletable }`
 
-### PDF Export (`src/utils/exportPDF.js`)
-6 styles, all return data URI string (preview) or trigger download:
-1. **classic** — 4-col landscape, sidebar, inline notes strip
-2. **minimal** — landscape, white bg, no sidebar, events strip at bottom
-3. **portrait-monthly** — one month per page, portrait A4
-4. **year-at-a-glance** — all 11 months tiny on one page (5×2 grid)
-5. **dark-elegant** — dark navy bg, theme accent headers
-6. **bulletin-board** — theme-colored header, colorful rotating palette for month headers
-
-All styles use `getTheme(settings.theme, customPrimary, customAccent)` for colors, and draw logo via `circularCropImage()`.
+### PDF Export (`src/utils/exportPDF.js` + `src/utils/pdf/`)
+12 templates (9 whole-year, 2 one-month-per-page, 1 wall poster) share one layout system.
+Each template measures the real calendar and picks the largest type that fits; a calendar
+that is too full gets extra pages. Letter and 11×17 are supported; the wall poster is 24×36.
+To add a template, add an entry to `TEMPLATES` in `pdf/templates.js`; the picker and tests pick it up.
 
 ### Themes
 Defined in `src/utils/themeUtils.js` → `THEME_MAP`. Each theme has `primary`, `accent`, `shabbatBg`, `headerSubText`, etc. Applied as CSS custom properties (`--color-primary`, `--color-accent`, etc.).
@@ -91,7 +86,12 @@ src/
     syncCompare.js           — compares device and cloud copies; decides none / upload / ask
     nextYear.js, nextYearState.js — starts next year as a separate calendar
     planNextYear.js          — suggests a new year's events from last year's, with reasons
-    exportPDF.js             — all 6 PDF styles
+    exportPDF.js             — browser side of PDF export (fonts, logo, preview, download)
+    pdf/sheet.js             — measured drawing: fits text, records every line, report() proves the result
+    pdf/model.js             — calendar state → months, merged events, school info
+    pdf/parts.js             — header, month grid, event list, bars, footer
+    pdf/templates.js         — TEMPLATES catalogue, paper sizes and the layouts
+    pdf/palettes.js, build.js — looks; builds one PDF + report
     exportPPTX.js            — PowerPoint export
     exportICS.js             — iCalendar export
     exportCSV.js             — CSV export
@@ -125,13 +125,14 @@ npm test         # unit tests (Node's built-in runner, tests/)
 
 - **Never hardcode years.** All month arrays must come from `getAcademicMonths(academicYear)` or `useCalendar().academicMonths`.
 - **PDF preview uses canvas** (pdf.js CDN), not `<iframe>` or `<object>` — required for Safari compatibility.
-- **PDF preview returns data URI** (`doc.output('datauristring')`), download returns saved file.
+- **PDF text is never placed by guesswork.** Use `sheet.fit` / `sheet.textIn` / `sheet.paragraph`, never `doc.text` directly, and never drop events that don't fit (add a page instead). `npm test` fails if any template overlaps, cuts off, shrinks below 6.5pt or omits an event.
+- **exportPDF preview returns `{ dataUri, report }`**; the report drives the fit message in the export window.
 - **Never hand-type Jewish dates.** Use `fromHebrewDate()` / `getHolidayMap(academicYear)`.
 - **Cloud sync**: never decide by clock time. `_cloudVersion` records which cloud row a device copy is based on; if contents differ and it doesn't match, ask the user.
 - **Switching calendars** must go through `openCalendar(id)` in schoolCode.js.
 - **readOnly** must be checked before any dispatch that modifies state.
 - **School-specific storage**: localStorage key includes school code — changing school code creates a fresh calendar.
-- **circularCropImage()** in exportPDF.js crops any logo to a circle before embedding in PDFs.
+- **cropLogo()** in exportPDF.js crops any logo to the chosen shape before embedding in PDFs.
 
 ## Deployment
 

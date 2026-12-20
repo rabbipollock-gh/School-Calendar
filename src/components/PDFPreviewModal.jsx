@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { exportPDF } from '../utils/exportPDF.js'
+import { PAPERS, TEMPLATES, papersFor } from '../utils/pdf/templates.js'
 import { useCalendar } from '../context/CalendarContext.jsx'
 
 // Renders every page of a PDF data URI to canvases using pdf.js (CDN).
@@ -75,444 +76,196 @@ function PdfCanvasPreview({ dataUri }) {
   )
 }
 
-// type: 'yearly' = full-year single/few pages | 'monthly' = one page per month
-const PDF_STYLES = [
-  // ── Yearly ────────────────────────────────────────────────────────────────
-  {
-    id: 'classic',
-    name: 'Classic',
-    description: 'Landscape · 4 months across · sidebar with hours, legend & contact',
-    icon: '📅',
-    tag: 'Most Popular',
-    tagColor: 'bg-blue-100 text-blue-700',
-    previewBg: 'from-[#1e3a5f] to-[#2a4d7a]',
-    type: 'yearly',
-    enabled: true,
-  },
-  {
-    id: 'traditional',
-    name: 'Traditional',
-    description: 'Landscape · 4 months across · events listed under each month row',
-    icon: '🗒️',
-    tag: 'Custom',
-    tagColor: 'bg-teal-100 text-teal-700',
-    previewBg: 'from-[#1e3a5f] to-[#2a4d7a]',
-    type: 'yearly',
-    enabled: true,
-  },
-  {
-    id: 'portrait-classic',
-    name: 'Classic Portrait',
-    description: 'Portrait · 2 columns · month label on side · notes beside each calendar',
-    icon: '📋',
-    tag: 'New',
-    tagColor: 'bg-emerald-100 text-emerald-700',
-    previewBg: 'from-[#1e3a5f] to-[#2a4d7a]',
-    type: 'yearly',
-    enabled: true,
-  },
-  {
-    id: 'minimal',
-    name: 'Clean Minimal',
-    description: 'Landscape · no sidebar · white background · hairline grid',
-    icon: '◻',
-    tag: 'Modern',
-    tagColor: 'bg-gray-100 text-gray-600',
-    previewBg: 'from-gray-100 to-white',
-    type: 'yearly',
-    enabled: true,
-  },
-  {
-    id: 'year-at-a-glance',
-    name: 'Year at a Glance',
-    description: 'All 11 months on one page · great for fridge or binder',
-    icon: '🗓',
-    tag: 'Overview',
-    tagColor: 'bg-amber-100 text-amber-700',
-    previewBg: 'from-amber-50 to-white',
-    type: 'yearly',
-    enabled: true,
-  },
-  {
-    id: 'dark-elegant',
-    name: 'Dark Elegant',
-    description: 'Landscape · dark navy background · light text · premium feel',
-    icon: '🌙',
-    tag: 'Premium',
-    tagColor: 'bg-purple-100 text-purple-700',
-    previewBg: 'from-gray-900 to-gray-700',
-    type: 'yearly',
-    enabled: true,
-  },
-  {
-    id: 'bulletin-board',
-    name: 'Bulletin Board',
-    description: 'Landscape · bold color-blocked month headers · vibrant & cheerful',
-    icon: '📌',
-    tag: 'Colorful',
-    tagColor: 'bg-orange-100 text-orange-700',
-    previewBg: 'from-orange-400 to-pink-400',
-    type: 'yearly',
-    enabled: true,
-  },
-  {
-    id: 'dual-heritage',
-    name: 'Dual Heritage',
-    description: 'Landscape · Hebrew month name leads each cell · navy & gold palette · Rosh Chodesh crescent',
-    icon: '✡️',
-    tag: 'Bilingual',
-    tagColor: 'bg-blue-100 text-blue-800',
-    previewBg: 'from-[#1C3557] to-[#2E5480]',
-    type: 'yearly',
-    enabled: false,
-  },
-  {
-    id: 'regal-triptych',
-    name: 'Regal Triptych',
-    description: 'Landscape · 3 columns by zman term · gold dividers · Elul / Winter / Spring',
-    icon: '🏛️',
-    tag: 'By Term',
-    tagColor: 'bg-indigo-100 text-indigo-800',
-    previewBg: 'from-[#1A3A5C] to-[#2A5280]',
-    type: 'yearly',
-    enabled: false,
-  },
-  {
-    id: 'hebrew-date-focus',
-    name: 'Every Day in Hebrew',
-    description: 'Landscape · Hebrew date shown in every cell · Rosh Chodesh gold edge · both date systems at once',
-    icon: '🗓️',
-    tag: 'Hebrew Dates',
-    tagColor: 'bg-green-100 text-green-800',
-    previewBg: 'from-[#14532d] to-[#166534]',
-    type: 'yearly',
-    enabled: false,
-  },
-  // ── Monthly ───────────────────────────────────────────────────────────────
-  {
-    id: 'portrait-monthly',
-    name: 'Monthly Portrait',
-    description: 'One month per page · portrait A4 · large easy-to-read grid',
-    icon: '📄',
-    tag: 'Family-Friendly',
-    tagColor: 'bg-green-100 text-green-700',
-    previewBg: 'from-green-50 to-white',
-    type: 'monthly',
-    enabled: true,
-  },
-  {
-    id: 'parchment-scroll',
-    name: 'Parchment Scroll',
-    description: 'Portrait · traditional double-border style · warm sepia tones · one month per page',
-    icon: '📜',
-    tag: 'Heritage',
-    tagColor: 'bg-amber-100 text-amber-800',
-    previewBg: 'from-[#3B2206] to-[#7A4010]',
-    type: 'monthly',
-    enabled: false,
-  },
-  {
-    id: 'photo-showcase',
-    name: 'Photo Showcase',
-    description: 'Landscape · wide school photo banner at top · one month per page · premium donor calendar',
-    icon: '📷',
-    tag: 'Premium',
-    tagColor: 'bg-purple-100 text-purple-800',
-    previewBg: 'from-[#1e3a5f] to-[#6b21a8]',
-    type: 'monthly',
-    enabled: false,
-  },
-  {
-    id: 'elegant-feminine',
-    name: 'Orchid Elegance',
-    description: 'Portrait · plum & champagne gold · decorative header band · lavender Shabbat · 4 events per day',
-    icon: '🌸',
-    tag: "Girls' Schools",
-    tagColor: 'bg-pink-100 text-pink-800',
-    previewBg: 'from-[#7B4F72] to-[#A0708A]',
-    type: 'monthly',
-    enabled: false,
-  },
-]
+// Small sketch of each layout, in the school's own colors
+const THUMB_COLORS = { light: ['#e8ebf1', '#ffffff'], bright: ['#c8323c', '#ffffff'], dark: ['var(--color-accent)', '#141d30'] }
+const BRIGHT = ['#c8323c', '#23806f', '#b85c00', '#3a5a9b', '#6b3fa0', '#0f7c9a']
 
-// Styles that support the events-panel toggle (per-month notes vs. bottom list)
-const BOTTOM_PANEL_STYLES = ['classic', 'traditional', 'minimal', 'dark-elegant', 'bulletin-board']
+function TemplateThumb({ template }) {
+  const { thumb, look, landscape } = template
+  const [bar, page] = THUMB_COLORS[look] || ['var(--color-primary)', '#ffffff']
+  const [w, h] = landscape ? [66, 51] : [39, 51]
+  const ink = look === 'dark' ? '#8fa0c0' : '#b4bac6'
+  const month = (x, y, mw, mh, i = 0) => (
+    <g key={`m${x}-${y}`}>
+      <rect x={x} y={y} width={mw} height={mh} fill={look === 'dark' ? '#22304d' : '#f1f3f7'} />
+      <rect x={x} y={y} width={mw} height={2.2} fill={look === 'bright' ? BRIGHT[i % 6] : bar} />
+      <rect x={x + mw * 0.3} y={y + mh * 0.55} width={mw * 0.35} height={1.8} fill="#C0392B" />
+    </g>
+  )
+  const lines = (x, y, lw, n, gap = 2.4) => Array.from({ length: n }, (_, i) => (
+    <rect key={`l${x}-${y}-${i}`} x={x} y={y + i * gap} width={lw * (i % 3 === 1 ? 0.7 : 1)} height={1} fill={ink} />
+  ))
+  const grid = (cols, rows, draw) => Array.from({ length: cols * rows }, (_, i) => draw(i % cols, Math.floor(i / cols), i))
+  const bodies = {
+    lists: () => grid(5, 2, (c, r, i) => [month(2 + c * 12.6, 9 + r * 21, 11.4, 10, i), ...lines(3 + c * 12.6, 21 + r * 21, 9, 3)]),
+    panel: () => [...grid(6, 2, (c, r, i) => month(2 + c * 10.5, 9 + r * 10.5, 9.5, 9, i)), ...grid(5, 1, c => lines(3 + c * 12.6, 32, 10, 7))],
+    beside: () => [...grid(3, 4, (c, r, i) => month(2 + c * 11.4, 9 + r * 10.4, 10.2, 9, i)), ...lines(38, 10, 11, 16), ...lines(52, 10, 11, 16)],
+    portrait: () => grid(2, 5, (c, r, i) => [month(2 + c * 18, 9 + r * 8.2, 8.5, 7, i), ...lines(12 + c * 18, 10 + r * 8.2, 6.5, 3)]),
+    large: () => grid(1, 3, (c, r, i) => [month(2, 9 + r * 14, 16, 12.5, i), ...lines(21, 11 + r * 14, 15, 3, 3.4)]),
+    list: () => [...lines(3, 11, 14, 12, 3.2), ...lines(21, 11, 14, 11, 3.2)],
+    poster: () => grid(3, 4, (c, r, i) => month(2 + c * 12, 9 + r * 10.4, 11, 9.4, i)),
+    month: () => grid(5, 5, (c, r, i) => <rect key={i} x={2 + c * 7.1} y={10 + r * 8} width={6.5} height={7.4} fill={i === 12 || i === 13 ? '#C0392B' : '#f1f3f7'} />),
+    monthWide: () => grid(7, 5, (c, r, i) => <rect key={i} x={2 + c * 9} y={10 + r * 8} width={8.4} height={7.4} fill={i === 16 || i === 17 ? '#C0392B' : '#f1f3f7'} />),
+  }
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-14 w-auto shrink-0 rounded-sm shadow ring-1 ring-black/10" aria-hidden="true">
+      <rect width={w} height={h} fill={page} />
+      <rect width={w} height={6.5} fill={look === 'light' ? '#ffffff' : look === 'dark' ? '#141d30' : look === 'bright' ? 'var(--color-primary)' : bar} />
+      <rect y={6.5} width={w} height={0.8} fill="var(--color-accent)" />
+      <rect x={2} y={2.4} width={w * 0.5} height={1.8} fill={look === 'light' ? 'var(--color-primary)' : '#ffffff'} />
+      {bodies[thumb]()}
+    </svg>
+  )
+}
+
+/** Says in plain words whether everything made it onto the page. */
+function FitCheck({ report }) {
+  const [open, setOpen] = useState(false)
+  if (!report) return null
+  const notes = [...report.problems, ...report.warnings]
+  const good = notes.length === 0
+  return (
+    <div className={`shrink-0 px-4 py-2 text-sm border-b ${good
+      ? 'bg-emerald-50 text-emerald-900 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-100 dark:border-emerald-900'
+      : 'bg-amber-50 text-amber-950 border-amber-300 dark:bg-amber-950 dark:text-amber-100 dark:border-amber-900'}`}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="font-semibold">{good ? 'Every event is on the page and nothing is cut off' : `${notes.length} ${notes.length === 1 ? 'thing needs' : 'things need'} a look`}</span>
+        <span>{report.pages} {report.pages === 1 ? 'page' : 'pages'}</span>
+        {report.eventText && <span>Event text {Math.round(report.eventText * 10) / 10} pt</span>}
+        {!good && <button onClick={() => setOpen(!open)} className="underline font-semibold">{open ? 'Hide' : 'Show'}</button>}
+      </div>
+      {open && <ul className="mt-1 list-disc pl-5 max-h-40 overflow-y-auto">{notes.map(n => <li key={n}>{n}</li>)}</ul>}
+    </div>
+  )
+}
+
+const GROUPS = [
+  ['Whole year', t => !t.monthly],
+  ['One month per page', t => t.monthly],
+]
+const pill = (active) => `px-3 py-1.5 rounded-lg text-xs font-semibold transition ${active
+  ? 'text-white' : 'text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600'}`
+const pillStyle = (active) => (active ? { backgroundColor: 'var(--color-primary)' } : undefined)
 
 export default function PDFPreviewModal({ onClose }) {
-  const { state } = useCalendar()
-
-  const academicMonthNames = useMemo(() => {
-    const [startYearStr] = (state.settings.academicYear || '2026-2027').split('-')
-    const startYear = parseInt(startYearStr, 10) || 2026
-    const endYear = startYear + 1
-    return [
-      `August ${startYear}`, `September ${startYear}`, `October ${startYear}`,
-      `November ${startYear}`, `December ${startYear}`,
-      `January ${endYear}`, `February ${endYear}`, `March ${endYear}`,
-      `April ${endYear}`, `May ${endYear}`, `June ${endYear}`,
-    ]
-  }, [state.settings.academicYear])
-  // Ref so async callbacks always get the latest state
-  const stateRef = useRef(state)
-  useEffect(() => { stateRef.current = state }, [state])
-
-  const [selectedStyle, setSelectedStyle] = useState('classic')
-  const [viewFilter, setViewFilter] = useState('all') // 'all' | 'yearly' | 'monthly'
-  const [portraitMonth, setPortraitMonth] = useState(null) // null = all months
-  const [eventsPanel, setEventsPanel] = useState('inline') // 'inline' | 'bottom'
-  const [url, setUrl] = useState(null)
-  const [error, setError] = useState(null)
-  const [previewing, setPreviewing] = useState(false)
+  const { state, academicMonths } = useCalendar()
+  const [styleId, setStyleId] = useState('classic')
+  const [paper, setPaper] = useState('letter')
+  const [month, setMonth] = useState(null)          // null = every month
+  const [done, setDone] = useState(null)            // { state, request, dataUri, report } or { state, request, error }
   const [downloading, setDownloading] = useState(false)
-  const [settingsChanged, setSettingsChanged] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
-  // Track when settings change after the last preview was generated
-  const lastPreviewSettingsRef = useRef(null)
+  const template = TEMPLATES.find(t => t.id === styleId)
+  const papers = papersFor(template)
+  const size = papers.includes(paper) ? paper : papers[0]
+  const monthIndex = template.monthly ? month : null
+
+  // The preview always follows the calendar, the template and the paper
+  const request = [styleId, size, monthIndex, attempt].join()
   useEffect(() => {
-    const key = JSON.stringify({ theme: state.settings.theme, academicYear: state.settings.academicYear, customPrimary: state.settings.customPrimary, customAccent: state.settings.customAccent })
-    if (lastPreviewSettingsRef.current === null) {
-      lastPreviewSettingsRef.current = key
-    } else if (lastPreviewSettingsRef.current !== key) {
-      setSettingsChanged(true)
-    }
-  }, [state.settings.theme, state.settings.academicYear, state.settings.customPrimary, state.settings.customAccent])
-
-  // Auto-generate preview on mount
-  useEffect(() => { handlePreview('classic') }, [])
-
-  const PER_MONTH_STYLES = ['portrait-monthly', 'parchment-scroll', 'photo-showcase', 'elegant-feminine']
-
-  const handlePreview = async (styleId, monthIdx, panelOverride) => {
-    const id = styleId ?? selectedStyle
-    const mIdx = monthIdx !== undefined ? monthIdx : (PER_MONTH_STYLES.includes(id) ? portraitMonth : null)
-    const panel = panelOverride !== undefined ? panelOverride : eventsPanel
-    setSelectedStyle(id)
-    setUrl(null)
-    setError(null)
-    setPreviewing(true)
-    setSettingsChanged(false)
-    lastPreviewSettingsRef.current = JSON.stringify({ theme: stateRef.current.settings.theme, academicYear: stateRef.current.settings.academicYear, customPrimary: stateRef.current.settings.customPrimary, customAccent: stateRef.current.settings.customAccent })
-    try {
-      const panelArg = BOTTOM_PANEL_STYLES.includes(id) ? panel : null
-      const dataUri = await exportPDF(stateRef.current, { preview: true, pdfStyle: id, monthIndex: mIdx, eventsPanel: panelArg })
-      setUrl(dataUri)
-    } catch (err) {
-      setError(err.message || 'Failed to generate preview')
-    }
-    setPreviewing(false)
-  }
+    let cancelled = false
+    exportPDF(state, { preview: true, pdfStyle: styleId, paper: size, monthIndex })
+      .then(r => { if (!cancelled) setDone({ state, request, ...r }) })
+      .catch(err => { if (!cancelled) setDone({ state, request, error: err.message || 'The preview could not be made' }) })
+    return () => { cancelled = true }
+  }, [state, styleId, size, monthIndex, request])
+  const current = done?.request === request && done.state === state ? done : null
+  const error = current?.error
+  const result = current?.dataUri ? current : null
 
   const handleDownload = async () => {
     setDownloading(true)
     try {
-      const mIdx = PER_MONTH_STYLES.includes(selectedStyle) ? portraitMonth : null
-      const panelArg = BOTTOM_PANEL_STYLES.includes(selectedStyle) ? eventsPanel : null
-      await exportPDF(stateRef.current, { preview: false, pdfStyle: selectedStyle, monthIndex: mIdx, eventsPanel: panelArg })
+      await exportPDF(state, { pdfStyle: styleId, paper: size, monthIndex })
     } catch (err) {
-      alert('Export failed: ' + err.message)
+      alert('The PDF could not be saved: ' + err.message)
     }
     setDownloading(false)
   }
 
-  const handleMonthChange = (idx) => {
-    setPortraitMonth(idx)
-    handlePreview(selectedStyle, idx)
-  }
-
-  const filteredStyles = PDF_STYLES.filter(s =>
-    s.enabled !== false && (viewFilter === 'all' ? true : s.type === viewFilter)
-  )
-
-  const activeStyle = PDF_STYLES.find(s => s.id === selectedStyle)
-
-
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-gray-50 dark:bg-gray-900">
-
-      {/* Top bar */}
-      <div
-        className="flex items-center justify-between px-5 py-3 text-white shrink-0 shadow-lg"
-        style={{ backgroundColor: 'var(--color-primary)' }}
-      >
-        <div className="flex items-center gap-3">
-          <span className="font-bold text-sm tracking-wide">📄 PDF Export</span>
-          <span className="text-white/40 text-xs hidden sm:inline">Choose a style, then download</span>
-        </div>
+      <div className="flex items-center justify-between gap-3 px-5 py-3 text-white shrink-0 shadow-lg" style={{ backgroundColor: 'var(--color-primary)' }}>
+        <h2 className="font-bold text-base">Print or save as PDF</h2>
         <div className="flex items-center gap-2">
           <button
             onClick={handleDownload}
-            disabled={downloading}
-            className="flex items-center gap-1.5 font-bold text-sm px-4 py-1.5 rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
+            disabled={downloading || !result}
+            className="font-bold text-sm px-4 py-1.5 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
             style={{ backgroundColor: 'var(--color-accent)', color: 'var(--color-text-on-accent, #1e3a5f)' }}
           >
-            {downloading ? '⏳ Saving…' : '↓ Download'}
+            {downloading ? 'Saving…' : 'Download PDF'}
           </button>
-          <button
-            onClick={onClose}
-            className="text-white/60 hover:text-white text-2xl leading-none ml-2 transition"
-          >×</button>
+          <button onClick={onClose} aria-label="Close" className="text-white/80 hover:text-white text-2xl leading-none px-2 transition">×</button>
         </div>
       </div>
 
-      {/* Main area: style picker left + preview right */}
-      <div className="flex flex-1 overflow-hidden">
-
-        {/* Style Picker */}
-        <div className="w-72 shrink-0 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 overflow-y-auto p-3 space-y-2">
-          {/* Yearly / Monthly filter tabs */}
-          <div className="flex gap-1 p-1 bg-gray-100 dark:bg-gray-700 rounded-xl mb-1">
-            {[['all', 'All'], ['yearly', 'Yearly'], ['monthly', 'Monthly']].map(([val, label]) => (
-              <button
-                key={val}
-                onClick={() => setViewFilter(val)}
-                className={`flex-1 text-xs py-1.5 rounded-lg font-semibold transition ${
-                  viewFilter === val
-                    ? 'bg-white dark:bg-gray-600 shadow text-gray-800 dark:text-white'
-                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'
-                }`}
-              >{label}</button>
-            ))}
-          </div>
-          {viewFilter !== 'all' && (
-            <p className="text-[10px] text-gray-400 dark:text-gray-500 px-1 pb-0.5">
-              {viewFilter === 'yearly' ? 'Full year · single or two-page layout' : 'One page per month · portrait or landscape'}
-            </p>
-          )}
-          {filteredStyles.map(style => (
-            <button
-              key={style.id}
-              onClick={() => handlePreview(style.id)}
-              className={`w-full text-left rounded-xl border-2 overflow-hidden transition ${
-                selectedStyle === style.id
-                  ? 'border-blue-500 shadow-md'
-                  : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
-              }`}
-            >
-              {/* Mini color preview band */}
-              <div className={`h-8 bg-gradient-to-r ${style.previewBg} flex items-center justify-center`}>
-                <span className="text-xl">{style.icon}</span>
-              </div>
-              <div className="p-2.5">
-                <div className="flex items-center gap-1.5 mb-0.5">
-                  <span className="text-xs font-bold text-gray-800 dark:text-gray-100">{style.name}</span>
-                  <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full ${style.tagColor}`}>
-                    {style.tag}
-                  </span>
-                </div>
-                <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">{style.description}</p>
-                {selectedStyle === style.id && (
-                  <div className="mt-1.5 flex items-center gap-1 text-blue-500 text-[10px] font-semibold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-                    Selected
-                  </div>
-                )}
-              </div>
-            </button>
-          ))}
-
-          {/* Month selector — for per-month styles */}
-          {PER_MONTH_STYLES.includes(selectedStyle) && filteredStyles.some(s => s.id === selectedStyle) && (
-            <div className="pt-2 border-t border-gray-100 dark:border-gray-700">
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1 pb-1.5">Choose Month</p>
-              <div className="space-y-1">
-                <button
-                  onClick={() => handleMonthChange(null)}
-                  className={`w-full text-left text-xs px-3 py-1.5 rounded-lg transition font-medium ${
-                    portraitMonth === null
-                      ? 'bg-blue-500 text-white'
-                      : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
-                  }`}
-                >
-                  📚 All Months (11 pages)
-                </button>
-                {academicMonthNames.map((name, i) => (
+      <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
+        <div className="md:w-80 max-h-[38vh] md:max-h-none shrink-0 bg-white dark:bg-gray-800 border-b md:border-b-0 md:border-r border-gray-200 dark:border-gray-700 overflow-y-auto p-3">
+          {GROUPS.map(([title, match]) => (
+            <section key={title} className="mb-4">
+              <h3 className="text-sm font-bold text-gray-800 dark:text-gray-100 px-1 mb-2">{title}</h3>
+              <div className="space-y-1.5">
+                {TEMPLATES.filter(match).map(t => (
                   <button
-                    key={i}
-                    onClick={() => handleMonthChange(i)}
-                    className={`w-full text-left text-xs px-3 py-1.5 rounded-lg transition font-medium ${
-                      portraitMonth === i
-                        ? 'bg-blue-500 text-white'
-                        : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
-                    }`}
+                    key={t.id}
+                    onClick={() => setStyleId(t.id)}
+                    aria-pressed={styleId === t.id}
+                    className={`w-full text-left flex items-center gap-3 rounded-lg border-2 p-2 transition ${styleId === t.id
+                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-950'
+                      : 'border-transparent hover:bg-gray-100 dark:hover:bg-gray-700'}`}
                   >
-                    {name}
+                    <span className="w-[74px] flex justify-center shrink-0"><TemplateThumb template={t} /></span>
+                    <span className="min-w-0">
+                      <span className="text-sm font-semibold text-gray-900 dark:text-gray-50">{t.name}</span>
+                      {t.isNew && <span className="ml-1.5 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900">New</span>}
+                      <span className="block text-xs leading-snug text-gray-600 dark:text-gray-300">{t.best}</span>
+                    </span>
                   </button>
                 ))}
               </div>
-            </div>
-          )}
-
-          <div className="pt-2 pb-1 px-1">
-            <p className="text-[9px] text-gray-400 dark:text-gray-500 leading-relaxed">
-              All styles use your current theme colors and school info. Switch themes in ⚙️ Settings.
-            </p>
-          </div>
+            </section>
+          ))}
+          <p className="text-xs text-gray-600 dark:text-gray-300 px-1">Colors, logo and school hours come from Settings.</p>
         </div>
 
-
-        {/* Preview area */}
-        <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Preview header */}
-          <div className="shrink-0 px-4 py-2 bg-gray-100 dark:bg-gray-850 border-b border-gray-200 dark:border-gray-700 flex items-center gap-3 flex-wrap">
-            <span className="text-sm font-semibold text-gray-700 dark:text-gray-200">
-              Preview: {activeStyle?.name}
-            </span>
-            {settingsChanged && !previewing && (
-              <span className="text-xs bg-amber-100 text-amber-700 border border-amber-300 px-2 py-0.5 rounded-full font-medium">
-                ⚠ Settings changed
-              </span>
+        <div className="flex-1 flex flex-col overflow-hidden min-h-0">
+          <div className="shrink-0 px-4 py-2 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex items-center gap-x-4 gap-y-2 flex-wrap">
+            <div className="flex items-center gap-1.5" role="group" aria-label="Paper size">
+              <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">Paper</span>
+              {papers.map(p => (
+                <button key={p} onClick={() => setPaper(p)} aria-pressed={size === p} className={pill(size === p)} style={pillStyle(size === p)}>{PAPERS[p].name}</button>
+              ))}
+            </div>
+            {template.monthly && (
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                Month
+                <select
+                  value={month ?? ''}
+                  onChange={e => setMonth(e.target.value === '' ? null : Number(e.target.value))}
+                  className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 px-2 py-1.5 text-xs"
+                >
+                  <option value="">All {academicMonths.length} months</option>
+                  {academicMonths.map((m, i) => (
+                    <option key={i} value={i}>{new Date(m.year, m.month, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' })}</option>
+                  ))}
+                </select>
+              </label>
             )}
-            {/* Events layout toggle — only for styles that support it */}
-            {BOTTOM_PANEL_STYLES.includes(selectedStyle) && (
-              <div className="flex items-center gap-1 rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden text-xs font-semibold">
-                {[['inline', '↑ Per Month'], ['bottom', '↓ All at Bottom']].map(([val, label]) => (
-                  <button
-                    key={val}
-                    onClick={() => {
-                      setEventsPanel(val)
-                      handlePreview(selectedStyle, undefined, val)
-                    }}
-                    className={`px-3 py-1.5 transition ${
-                      eventsPanel === val
-                        ? 'text-white'
-                        : 'text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
-                    }`}
-                    style={eventsPanel === val ? { backgroundColor: 'var(--color-primary)' } : {}}
-                  >{label}</button>
-                ))}
-              </div>
-            )}
-            <button
-              onClick={() => handlePreview(selectedStyle)}
-              disabled={previewing}
-              className="ml-auto text-xs text-blue-500 hover:text-blue-700 font-semibold disabled:opacity-40 transition"
-            >
-              {previewing ? '⏳ Generating…' : settingsChanged ? '🔄 Refresh to apply changes' : '🔄 Refresh Preview'}
-            </button>
           </div>
-
+          <FitCheck report={result?.report} />
           {error ? (
-            <div className="flex-1 flex items-center justify-center bg-gray-100 dark:bg-gray-900">
-              <div className="text-center">
-                <p className="text-red-500 text-sm font-medium mb-2">⚠ Preview Error</p>
-                <p className="text-gray-400 text-xs max-w-xs">{error}</p>
-                <button onClick={() => handlePreview(selectedStyle)} className="mt-3 text-xs text-blue-500 underline">
-                  Try again
-                </button>
+            <div className="flex-1 flex items-center justify-center p-6 text-center">
+              <div>
+                <p className="text-red-700 dark:text-red-300 text-sm font-medium mb-2">{error}</p>
+                <button onClick={() => setAttempt(a => a + 1)} className="text-sm text-blue-700 dark:text-blue-300 underline">Try again</button>
               </div>
             </div>
-          ) : previewing || !url ? (
-            <div className="flex-1 flex flex-col items-center justify-center bg-gray-100 dark:bg-gray-900 gap-4">
-              <div className="w-10 h-10 border-4 border-t-transparent rounded-full animate-spin"
-                style={{ borderColor: 'var(--color-primary)', borderTopColor: 'transparent' }}
-              />
-              <div className="text-center">
-                <p className="text-gray-600 dark:text-gray-400 text-sm font-medium">Generating preview…</p>
-                <p className="text-gray-400 text-xs mt-1">Building {activeStyle?.name} style</p>
-              </div>
-            </div>
+          ) : result ? (
+            <PdfCanvasPreview dataUri={result.dataUri} />
           ) : (
-            <PdfCanvasPreview dataUri={url} />
+            <div className="flex-1 flex items-center justify-center text-sm text-gray-700 dark:text-gray-200">Making the preview…</div>
           )}
         </div>
       </div>
