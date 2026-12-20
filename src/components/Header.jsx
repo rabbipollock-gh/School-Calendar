@@ -23,9 +23,7 @@ export default function Header({
   const { session, signOut } = useAuth()
   const [accountOpen, setAccountOpen] = useState(false)
 
-  const hash = window.location.hash.slice(1)
-  const isYayoe = hash === 'yayoe' || hash.startsWith('yayoe-')
-  const showAccount = session && !isYayoe
+  const showAccount = !!session
 
   const [exportOpen, setExportOpen] = useState(false)
   const [icsMenuOpen, setIcsMenuOpen] = useState(false)

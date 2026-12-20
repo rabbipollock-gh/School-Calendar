@@ -20,7 +20,6 @@ import CollabModal from './components/CollabModal.jsx'
 import DiagnosticsModal from './components/DiagnosticsModal.jsx'
 import YearPlanModal from './components/YearPlanModal.jsx'
 import CalendarManagerModal from './components/CalendarManagerModal.jsx'
-import YayoePasswordGate, { isYayoeUnlocked } from './components/YayoePasswordGate.jsx'
 
 // Initialize error log interception as early as possible
 import './utils/errorLog.js'
@@ -32,7 +31,6 @@ export default function App() {
   const { state, isSharedView, cloudToast, cloudConflict, acceptCloudVersion, keepLocalVersion } = useCalendar()
 
   // All hooks must come before any conditional returns (Rules of Hooks)
-  const [yayoeUnlocked, setYayoeUnlocked] = useState(isYayoeUnlocked)
   const [modalDate, setModalDate] = useState(null)
   const [bulkOpen, setBulkOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -91,10 +89,8 @@ export default function App() {
     }).length
   }, [state.events, state.settings?.acknowledgedConflicts])
 
-  const hash = window.location.hash.slice(1)
-  const isYayoe = hash === 'yayoe' || hash.startsWith('yayoe-')
   const isSharedUrl = new URLSearchParams(window.location.search).has('cal')
-  const needsAuth = !isYayoe && !isSharedUrl && !session
+  const needsAuth = !isSharedUrl && !session
 
   if (authLoading) return (
     <div className="min-h-screen bg-[#1e3a5f] flex items-center justify-center">
@@ -103,7 +99,6 @@ export default function App() {
   )
 
   if (needsAuth) return <AuthGate />
-  if (isYayoe && !session && !yayoeUnlocked) return <YayoePasswordGate onUnlock={() => setYayoeUnlocked(true)} />
   if (isNewUser) return <OnboardingWizard />
   const { events } = state
 
