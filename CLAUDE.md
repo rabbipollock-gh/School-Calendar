@@ -81,6 +81,7 @@ src/
     SearchModal.jsx          — search events (Cmd+K)
     HolidaySuggestionsPanel  — Jewish holiday suggestions
     ConflictPanel.jsx        — event conflict warnings
+    YearPlanModal.jsx        — accept / change / skip screen for suggested dates
     CollabModal.jsx          — collaboration / share link
     SchoolCodeGate.jsx       — school code authentication
   utils/
@@ -89,6 +90,7 @@ src/
     schoolDays.js            — student / staff-only / no-school day counts
     syncCompare.js           — compares device and cloud copies; decides none / upload / ask
     nextYear.js, nextYearState.js — starts next year as a separate calendar
+    planNextYear.js          — suggests a new year's events from last year's, with reasons
     exportPDF.js             — all 6 PDF styles
     exportPPTX.js            — PowerPoint export
     exportICS.js             — iCalendar export

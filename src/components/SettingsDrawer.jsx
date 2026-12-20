@@ -18,7 +18,7 @@ const THEME_GROUPS = [
   { label: 'Warm / Dark', ids: ['olive-cream', 'midnight-sky'] },
 ]
 
-export default function SettingsDrawer({ isOpen, onClose, onOpenCategories, onOpenTemplates, onOpenDiagnostics, onPreviewOnboarding }) {
+export default function SettingsDrawer({ isOpen, onClose, onOpenYearPlan, onOpenCategories, onOpenTemplates, onOpenDiagnostics, onPreviewOnboarding }) {
   const { state, dispatch, readOnly, isSharedView } = useCalendar()
   const { session } = useAuth()
   const { schoolInfo, settings } = state
@@ -81,7 +81,7 @@ export default function SettingsDrawer({ isOpen, onClose, onOpenCategories, onOp
   const nextYear = nextAcademicYear(settings.academicYear)
 
   const handleStartNextYear = async () => {
-    if (!confirm(`Create a separate ${nextYear.replace('-', '–')} calendar?\n\nIt starts with your school info, categories and colors, and no events. This year's calendar stays exactly as it is. You can switch between them under Calendars.`)) return
+    if (!confirm(`Create a separate ${nextYear.replace('-', '–')} calendar?\n\nIt starts with your school info, categories and colors, then suggests dates for you to check. This year's calendar stays exactly as it is. You can switch between them under Calendars.`)) return
     setCreatingYear(true)
     try {
       const { id } = await createNextYearCalendar(state, session?.user?.id ?? null)
@@ -532,6 +532,14 @@ export default function SettingsDrawer({ isOpen, onClose, onOpenCategories, onOp
                   className="w-full text-sm border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800 transition text-left text-gray-700 dark:text-gray-300"
                 >
                   📂 Import Backup JSON
+                </button>
+              )}
+              {settings.plannedFrom && !isSharedView && (
+                <button
+                  onClick={onOpenYearPlan}
+                  className="w-full text-sm border border-blue-200 text-blue-700 dark:border-blue-800 dark:text-blue-300 rounded-xl px-4 py-2.5 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition text-left"
+                >
+                  🗓 Review suggested dates
                 </button>
               )}
               {!isSharedView && (

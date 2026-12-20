@@ -11,7 +11,7 @@ export function nextYearId(currentId, academicYear) {
 }
 
 /** School info, categories and look carry over; anything tied to a date does not. */
-export function buildNextYearState(state, academicYear, hebrewYear) {
+export function buildNextYearState(state, academicYear, hebrewYear, plannedFrom = '') {
   const { categories, schoolInfo, settings, hebrewEventToggles } = state
   return JSON.parse(JSON.stringify({
     events: {},
@@ -26,6 +26,8 @@ export function buildNextYearState(state, academicYear, hebrewYear) {
       lastDayOfSchool: '',
       monthNotes: {},
       acknowledgedConflicts: [],
+      plannedFrom, // id of the calendar that suggestions come from
+      yearPlan: {},
       locked: false,
     },
   }))

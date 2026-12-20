@@ -18,6 +18,7 @@ import TemplateSelector from './components/TemplateSelector.jsx'
 import PDFPreviewModal from './components/PDFPreviewModal.jsx'
 import CollabModal from './components/CollabModal.jsx'
 import DiagnosticsModal from './components/DiagnosticsModal.jsx'
+import YearPlanModal from './components/YearPlanModal.jsx'
 import CalendarManagerModal from './components/CalendarManagerModal.jsx'
 import YayoePasswordGate, { isYayoeUnlocked } from './components/YayoePasswordGate.jsx'
 
@@ -45,6 +46,7 @@ export default function App() {
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
   const [calendarManagerOpen, setCalendarManagerOpen] = useState(false)
   const [onboardingPreviewOpen, setOnboardingPreviewOpen] = useState(false)
+  const [yearPlanOpen, setYearPlanOpen] = useState(false)
   const [highlightDate, setHighlightDate] = useState(null)
 
   // Keyboard shortcut: Cmd+K opens search
@@ -57,6 +59,13 @@ export default function App() {
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   }, [])
+
+  // A brand-new year starts with the suggestions open
+  const isUnplannedYear = !!state.settings.plannedFrom && !isSharedView
+    && Object.keys(state.events).length === 0 && Object.keys(state.settings.yearPlan || {}).length === 0
+  React.useEffect(() => {
+    if (isUnplannedYear) setYearPlanOpen(true)
+  }, [isUnplannedYear])
 
   const handleOpenModal = useCallback((dateKey) => {
     setModalDate(dateKey)
@@ -182,6 +191,7 @@ export default function App() {
           onOpenCategories={() => setCategoriesOpen(true)}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenBulk={() => setBulkOpen(true)}
+          onOpenYearPlan={() => setYearPlanOpen(true)}
         />
       </div>
 
@@ -207,6 +217,7 @@ export default function App() {
       <SettingsDrawer
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
+        onOpenYearPlan={() => { setSettingsOpen(false); setYearPlanOpen(true) }}
         onOpenCategories={() => { setSettingsOpen(false); setCategoriesOpen(true) }}
         onOpenTemplates={() => { setSettingsOpen(false); setTemplatesOpen(true) }}
         onOpenDiagnostics={() => { setSettingsOpen(false); setDiagnosticsOpen(true) }}
@@ -247,6 +258,10 @@ export default function App() {
         <DiagnosticsModal onClose={() => setDiagnosticsOpen(false)} />
       )}
 
+      {yearPlanOpen && (
+        <YearPlanModal onClose={() => setYearPlanOpen(false)} />
+      )}
+
       {calendarManagerOpen && (
         <CalendarManagerModal onClose={() => setCalendarManagerOpen(false)} />
       )}
@@ -264,7 +279,7 @@ export default function App() {
 
       {/* ── Cloud sync banners ── */}
       {cloudToast === 'synced' && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-emerald-700 text-white text-sm font-medium px-5 py-2.5 rounded-full shadow-xl flex items-center gap-2 pointer-events-none">
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-emerald-700 text-white text-sm font-medium px-5 py-2.5 rounded-full shadow-xl flex items-center gap-2 pointer-events-none">
           <span>☁️</span> Synced from cloud
         </div>
       )}

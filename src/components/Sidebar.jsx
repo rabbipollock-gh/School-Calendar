@@ -12,8 +12,8 @@ function getInitials(name) {
     .toUpperCase()
 }
 
-export default function Sidebar({ onOpenCategories, onOpenSettings, onOpenBulk }) {
-  const { state, dispatch } = useCalendar()
+export default function Sidebar({ onOpenCategories, onOpenSettings, onOpenBulk, onOpenYearPlan }) {
+  const { state, dispatch, readOnly } = useCalendar()
   const { categories, schoolInfo, settings } = state
   const importRef = useRef(null)
   const [importToast, setImportToast] = React.useState(null)
@@ -170,6 +170,16 @@ export default function Sidebar({ onOpenCategories, onOpenSettings, onOpenBulk }
         <h3 className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-2">
           Quick Actions
         </h3>
+
+        {settings.plannedFrom && !readOnly && (
+          <button
+            onClick={onOpenYearPlan}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-medium transition"
+          >
+            <span className="text-base">🗓</span>
+            <span>Review suggested dates</span>
+          </button>
+        )}
 
         <button
           onClick={onOpenBulk}

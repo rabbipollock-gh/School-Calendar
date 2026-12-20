@@ -39,16 +39,16 @@ function yearBounds(academicYear) {
 }
 
 /** A fast that falls on Shabbos moves to Sunday. */
-const pushedOffShabbos = (dk) => (weekday(dk) === 6 ? addDays(dk, 1) : dk)
+export const pushedOffShabbos = (dk) => (weekday(dk) === 6 ? addDays(dk, 1) : dk)
 
 /** Taanis Esther falls on Shabbos → observed the Thursday before. */
-function taanisEsther(hy) {
+export function getTaanisEsther(hy) {
   const dk = fromHebrewDate(hy, 'Adar', 13)
   return weekday(dk) === 6 ? addDays(dk, -2) : dk
 }
 
 /** Yom HaAtzmaut is moved so that neither it nor Yom HaZikaron touches Shabbos. */
-function yomHaatzmaut(hy) {
+export function getYomHaatzmaut(hy) {
   const dk = fromHebrewDate(hy, 'Iyar', 5)
   return addDays(dk, { 5: -1, 6: -2, 1: 1 }[weekday(dk)] ?? 0)
 }
@@ -98,14 +98,14 @@ export const getHolidayMap = memoByYear((academicYear) => {
   for (let i = 0; i < 8; i++) add(addDays(at('Kislev', 25), i), 'chanuka', 'Chanukah')
   add(at('Tevet', 10), 'minor-fasts', "Asara B'Teves", "Asara B'Tevet")
   add(at('Shvat', 15), 'tu-bshvat', "Tu B'Shvat")
-  add(taanisEsther(hy), 'minor-fasts', 'Taanis Esther', "Ta'anit Esther")
+  add(getTaanisEsther(hy), 'minor-fasts', 'Taanis Esther', "Ta'anit Esther")
   add(at('Adar', 14), 'purim', 'Purim')
   add(at('Adar', 15), 'purim', 'Shushan Purim')
   run('Nissan', 15, 16, 'pesach', 'Pesach')
   run('Nissan', 17, 20, 'pesach', 'Chol HaMoed')
   run('Nissan', 21, 22, 'pesach', 'Pesach')
-  add(addDays(yomHaatzmaut(hy), -1), 'yom-hazikaron', 'Yom HaZikaron')
-  add(yomHaatzmaut(hy), 'yom-haatzmaut', 'Yom HaAtzmaut')
+  add(addDays(getYomHaatzmaut(hy), -1), 'yom-hazikaron', 'Yom HaZikaron')
+  add(getYomHaatzmaut(hy), 'yom-haatzmaut', 'Yom HaAtzmaut')
   add(at('Iyar', 18), 'lag-baomer', "Lag B'Omer")
   add(at('Sivan', 5), 'minor-fasts', 'Erev Shavuos', 'Erev Shavuot')
   run('Sivan', 6, 7, 'shavuos', 'Shavuos', 'Shavuot')
@@ -139,7 +139,7 @@ const buildSuggestions = memoByYear((academicYear) => {
   ORDINALS.forEach((n, i) => add(`chan${i + 1}`, addDays(at('Kislev', 25), i), 'chanukah', `Chanukah (${n} Day)`))
   add('asara', at('Tevet', 10), 'early-dismissal', "Asara B'Teves", "Asara B'Tevet")
   add('tubshvat', at('Shvat', 15), 'school-event', "Tu B'Shvat")
-  add('taanis', taanisEsther(hy), 'early-dismissal', 'Taanis Esther', "Ta'anit Esther")
+  add('taanis', getTaanisEsther(hy), 'early-dismissal', 'Taanis Esther', "Ta'anit Esther")
   add('purim', at('Adar', 14), 'no-school', 'Purim')
   add('shushan', at('Adar', 15), 'no-school', 'Shushan Purim')
   add('pesach-erev', at('Nissan', 14), 'no-school', 'Erev Pesach')
@@ -147,8 +147,8 @@ const buildSuggestions = memoByYear((academicYear) => {
   add('pesach2', at('Nissan', 16), 'no-school', 'Pesach (2nd Day)')
   add('pesach7', at('Nissan', 21), 'no-school', 'Pesach (7th Day)')
   add('pesach8', at('Nissan', 22), 'no-school', 'Pesach (8th Day)')
-  add('yomhazik', addDays(yomHaatzmaut(hy), -1), 'school-event', 'Yom HaZikaron')
-  add('yomhaatz', yomHaatzmaut(hy), 'school-event', 'Yom HaAtzmaut')
+  add('yomhazik', addDays(getYomHaatzmaut(hy), -1), 'school-event', 'Yom HaZikaron')
+  add('yomhaatz', getYomHaatzmaut(hy), 'school-event', 'Yom HaAtzmaut')
   add('lag', at('Iyar', 18), 'school-event', "Lag B'Omer")
   add('shavuos-erev', at('Sivan', 5), 'early-dismissal', 'Erev Shavuos', 'Erev Shavuot')
   add('shavuos1', at('Sivan', 6), 'no-school', 'Shavuos (1st Day)', 'Shavuot (1st Day)')
