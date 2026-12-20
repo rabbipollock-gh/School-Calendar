@@ -63,11 +63,15 @@ src/
     CalendarContext.jsx      — all state, reducer, academicMonths memoization
   components/
     Header.jsx               — top bar, export menu, share, lock, undo/redo
-    CalendarGrid.jsx         — desktop 4-col grid + mobile swipe view
-    MonthBlock.jsx           — single month calendar block
-    DayCell.jsx              — individual day cell, tooltip
-    Sidebar.jsx              — school branding, legend, quick actions
-    MonthEventsPanel.jsx     — bottom events panel (eventsPanel === 'bottom')
+    Icon.jsx, Menu.jsx       — the one icon set; dropdown menu used by the top bar
+    CalendarGrid.jsx         — shows the month view or the year view; arrow keys
+    MonthView.jsx            — one large month with event names inside the days
+    MonthBlock.jsx           — one small month in the year view
+    DayCell.jsx              — a day in the year view, with its details card
+    MonthEventList.jsx       — a month's events in words (used by all views)
+    MonthNote.jsx            — the school's free-text note for a month
+    Sidebar.jsx              — actions, event types, school days, hours
+    MonthEventsPanel.jsx     — all events under the year view (eventsPanel === 'bottom')
     EventModal.jsx           — add/edit/delete events, inline range add
     BulkRangeModal.jsx       — add event across a date range
     SettingsDrawer.jsx       — all settings (school info, year, theme, backup)
@@ -104,7 +108,8 @@ src/
     shareUrl.js              — URL compression/decompression
     schoolCode.js            — school code from URL
     searchIndex.js           — event search indexing
-    printStyles.js           — browser print trigger
+    monthEntries.js          — on-screen event lists and week bars for one month
+    dayInfo.js               — Hebrew date, holiday and Rosh Chodesh for one day
     pdfFonts.js              — Montserrat font loader for jsPDF
   hooks/
     useKeyboardNav.js        — arrow key navigation (academicYear param)
@@ -133,6 +138,7 @@ npm test         # unit tests (Node's built-in runner, tests/)
 - **Never hand-type Jewish dates.** Use `fromHebrewDate()` / `getHolidayMap(academicYear)`.
 - **Cloud sync**: never decide by clock time. `_cloudVersion` records which cloud row a device copy is based on; if contents differ and it doesn't match, ask the user.
 - **Switching calendars** must go through `openCalendar(id)` in schoolCode.js.
+- **Screen icons** come from `Icon.jsx`; do not use emoji as buttons. The view (month/year) is remembered per device, not in the calendar.
 - **readOnly** must be checked before any dispatch that modifies state.
 - **School-specific storage**: localStorage key includes school code — changing school code creates a fresh calendar.
 - **cropLogo()** in exportPDF.js crops any logo to the chosen shape before embedding in PDFs.

@@ -8,20 +8,20 @@ export default function TemplateSelector({ onClose }) {
   const TEMPLATES = [
     {
       id: 'classic',
-      name: 'YAYOE Classic',
-      description: '4-column grid, sidebar with hours/legend, inline notes strip',
+      name: 'Classic',
+      description: 'Medium day boxes in the year view',
       preview: '📅',
     },
     {
       id: 'minimal',
-      name: 'Modern Minimal',
-      description: 'Cleaner layout, larger day cells, legend at top',
+      name: 'Large',
+      description: 'Taller day boxes, easier to tap',
       preview: '🗓',
     },
     {
       id: 'compact',
-      name: 'Compact / Print',
-      description: 'Smaller cells and tighter spacing — optimized for printing or sharing as a condensed PDF',
+      name: 'Compact',
+      description: 'Shorter day boxes, so more months fit on the screen',
       preview: '🗜',
     },
   ]
@@ -31,7 +31,7 @@ export default function TemplateSelector({ onClose }) {
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full max-w-lg bg-white dark:bg-gray-900 rounded-2xl shadow-2xl overflow-hidden">
         <div className="px-5 py-4 bg-[#1e3a5f] flex items-center justify-between">
-          <h2 className="text-white font-bold text-lg">Calendar View Style</h2>
+          <h2 className="text-white font-bold text-lg">Year view size</h2>
           <button onClick={onClose} className="text-white/60 hover:text-white text-2xl">×</button>
         </div>
 

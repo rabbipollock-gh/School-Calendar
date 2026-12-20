@@ -1,3 +1,5 @@
+import { mix, readable } from './pdf/sheet.js'
+
 /**
  * Theme system for YAYOE Calendar Builder
  * Each theme defines a primary color, accent, and derived palette.
@@ -195,6 +197,9 @@ export function applyThemeToCss(theme) {
   root.style.setProperty('--color-text-on-accent', theme.textOnAccent)
   root.style.setProperty('--color-shabbat-bg', theme.shabbatBg)
   root.style.setProperty('--color-header-sub', theme.headerSubText)
+  // The school color as heading text, adjusted to stay readable on white and on dark cards
+  root.style.setProperty('--color-ink', readable(theme.primary, '#ffffff', 4.5))
+  root.style.setProperty('--color-ink-dark', readable(mix(theme.primary, '#ffffff', 0.7), '#1f2937', 4.5))
 }
 
 /** Simple hex color lightener (adds white mix) */

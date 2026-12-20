@@ -37,7 +37,6 @@ export default function EventModal({ dateKey, onClose }) {
   const [rangeLabel, setRangeLabel] = useState('')
   const [rangeTime, setRangeTime] = useState('')
   const [rangeSuccess, setRangeSuccess] = useState(null)
-  const [rangeBanner, setRangeBanner] = useState(false)
 
   // ── Edit state ──
   const [editingId, setEditingId] = useState(null)
@@ -118,7 +117,7 @@ export default function EventModal({ dateKey, onClose }) {
 
   const handleRangeSubmit = () => {
     if (!rangeLabel.trim() || dateRange.length === 0 || readOnly) return
-    dispatch({ type: 'ADD_RANGE', dateKeys: dateRange, event: { category: rangeCategory, label: rangeLabel.trim(), time: rangeTime || undefined, banner: rangeBanner || undefined } })
+    dispatch({ type: 'ADD_RANGE', dateKeys: dateRange, event: { category: rangeCategory, label: rangeLabel.trim(), time: rangeTime || undefined } })
     setRangeSuccess(dateRange.length)
     setRangeLabel('')
     setRangeTime('')
@@ -476,18 +475,6 @@ export default function EventModal({ dateKey, onClose }) {
                   />
                 </div>
 
-                {/* Banner toggle */}
-                <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={rangeBanner}
-                    onChange={e => setRangeBanner(e.target.checked)}
-                    className="w-4 h-4 rounded accent-[#1e3a5f]"
-                  />
-                  <span className="text-sm text-gray-700 dark:text-gray-300">
-                    Show as banner <span className="text-xs text-gray-400">(colored bar across cells)</span>
-                  </span>
-                </label>
 
                 {/* Range preview */}
                 {toKey < fromKey && (

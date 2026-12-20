@@ -34,7 +34,7 @@ export default function CollabModal({ onClose }) {
 
   const handleCopyLink = async () => {
     const url = generateShareUrl({ events, categories, schoolInfo, settings })
-    if (!url) return
+    if (!url) { showToast('This calendar has too much in it for a link. Send a PDF instead.'); return }
     await copyToClipboard(url)
     setCopied(true)
     setTimeout(() => setCopied(false), 2500)
@@ -63,6 +63,10 @@ export default function CollabModal({ onClose }) {
     }
     const storageKey = `yayoe-calendar-v1-${code}`
     const { undoPast, undoFuture, ...toSave } = state
+    // Links do not carry pictures, so keep the ones already on this device
+    let kept = {}
+    try { kept = JSON.parse(localStorage.getItem(storageKey))?.schoolInfo || {} } catch { /* nothing saved here */ }
+    toSave.schoolInfo = { ...toSave.schoolInfo, logo: toSave.schoolInfo.logo || kept.logo || null, bannerImage: toSave.schoolInfo.bannerImage || kept.bannerImage || null }
     localStorage.setItem(storageKey, JSON.stringify(toSave))
     // Strip ?cal= from URL and reload so the app reads from localStorage
     window.history.replaceState({}, '', window.location.pathname + window.location.hash)

@@ -505,7 +505,7 @@ export default function SettingsDrawer({ isOpen, onClose, onOpenYearPlan, onOpen
               <span className="text-gray-400">›</span>
             </button>
             <button onClick={onOpenTemplates} className="w-full flex items-center justify-between p-3 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">📄 Calendar View Style</span>
+              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Year view size</span>
               <span className="text-gray-400">›</span>
             </button>
           </section>

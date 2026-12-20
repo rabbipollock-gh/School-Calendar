@@ -22,7 +22,7 @@ function timeText(ev, category) {
 }
 
 /** Section, grades and time, leaving out anything the event's name already says. */
-function detailText(ev, category, label) {
+export function detailText(ev, category, label) {
   const said = label.toLowerCase().replace(/(\d)th\b/g, '$1').replace(/–/g, '-')
   return [ev.section, ev.gradeRange].map(cleanText).filter(t => t && !said.includes(t.toLowerCase().replace(/–/g, '-')))
     .concat(timeText(ev, category)).filter(Boolean).join(', ')

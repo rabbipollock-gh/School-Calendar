@@ -55,14 +55,13 @@ body.modal-open {
   ::-webkit-scrollbar-thumb:hover { background: #4b5563; }
 }
 
-/* ── SHA (Shabbat) column ─────────────────────────────── */
-.sha-col {
-  background-color: rgba(46, 134, 171, 0.08) !important;
-}
+/* ── School colors ────────────────────────────────────── */
+.brand-text { color: var(--color-ink); }
+.brand-fill { background: var(--color-primary); color: var(--color-text-on-primary); }
+.shabbat-day { background-color: color-mix(in srgb, var(--color-primary) 7%, transparent); }
 @media (prefers-color-scheme: dark) {
-  .sha-col {
-    background-color: rgba(46, 134, 171, 0.18) !important;
-  }
+  .brand-text { color: var(--color-ink-dark); }
+  .shabbat-day { background-color: rgba(255, 255, 255, 0.06); }
 }
 
 /* ── Calendar print styles ────────────────────────────── */
@@ -100,9 +99,20 @@ body.modal-open {
     page-break-inside: avoid !important;
   }
 
-  .sha-col {
-    background-color: #e8f5fa !important;
+  /* Let the calendar run over as many pages as it needs */
+  .app-shell, .app-body, main {
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    background: white !important;
   }
+  .month-page { padding: 0 !important; }
+
+  /* The month view prints event names whatever the paper width */
+  .date-space { height: 30px !important; }
+  .event-bar { height: auto !important; padding: 2px 6px !important; font-size: 11px !important; }
+  .event-bar > span { display: block !important; }
+  textarea:placeholder-shown { display: none !important; }
 
   @page {
     size: landscape;
@@ -143,11 +153,6 @@ body.modal-open {
 
 /* ── Highlighted date (after jump-to) ────────────────── */
 [data-date].highlighted {
-  background: #dbeafe !important;
-  animation: fadeIn 0.3s ease-out;
-}
-@media (prefers-color-scheme: dark) {
-  [data-date].highlighted {
-    background: rgba(59, 130, 246, 0.3) !important;
-  }
+  outline: 3px solid #3b82f6;
+  outline-offset: -3px;
 }

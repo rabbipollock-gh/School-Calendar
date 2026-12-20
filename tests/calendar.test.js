@@ -56,3 +56,31 @@ test('sync: never silently replaces a calendar that came from somewhere else', (
   assert.equal(planSync({ same: false, localCloudVersion: '2026-12-19T13:00:00.000Z', cloudUpdatedAt }), 'ask')
   assert.equal(planSync({ same: false, localCloudVersion: undefined, cloudUpdatedAt }), 'ask')
 })
+
+test('month view shows every visible event on every one of its days', async () => {
+  const { monthWeeks, monthEntries } = await import('../src/utils/monthEntries.js')
+  const categories = [{ id: 'off', name: 'No School', color: '#c00', visible: true }, { id: 'hid', name: 'Hidden', color: '#0c0', visible: false }]
+  const off = (label) => ({ id: label, category: 'off', label })
+  const events = {
+    '2027-10-01': [off('Break')], '2027-10-02': [off('Break')], '2027-10-03': [off('Break'), off('Meeting')],
+    '2027-10-05': [off('Break'), { id: 'h', category: 'hid', label: 'Hidden' }],
+  }
+  const shown = {}
+  for (const { days, lanes } of monthWeeks(events, categories, 2027, 9)) {
+    for (const lane of lanes) {
+      lane.forEach((b, i) => { if (i) assert.ok(lane[i - 1].c1 < b.c0, 'bars in a lane overlap') })
+      for (const b of lane) for (let c = b.c0; c <= b.c1; c++) (shown[days[c].getDate()] ||= []).push(b.label)
+    }
+  }
+  assert.deepEqual(shown, { 1: ['Break'], 2: ['Break'], 3: ['Break', 'Meeting'], 5: ['Break'] })
+  assert.deepEqual(monthEntries(events, categories, 2027, 9).map(e => [e.label, e.when]), [['Break', '1–3, 5'], ['Meeting', '3']])
+})
+
+test('a share link carries everything except pictures', async () => {
+  const { decodeCalendarState, encodeCalendarState, forLink, fromLink } = await import('../src/utils/shareUrl.js')
+  const state = cal({ '2026-09-01': [{ id: '1', label: 'A', time: '12:00' }], '2026-09-02': [] }, { academicYear: '2026-2027' })
+  const back = fromLink(decodeCalendarState(encodeCalendarState(forLink(state))))
+  assert.deepEqual(back.events, { '2026-09-01': [{ id: 'ev-2026-09-01-0', label: 'A', time: '12:00' }] })
+  assert.deepEqual(back.settings, state.settings)
+  assert.deepEqual(back.schoolInfo, { name: 'X', logo: null, bannerImage: null })
+})

@@ -26,14 +26,39 @@ export function decodeCalendarState(encoded) {
   }
 }
 
+/** Web hosts refuse addresses longer than about 8,000 characters. */
+const MAX_LINK = 7500
+
+/** Leaves out what makes a link too long: pictures and event ids. */
+export function forLink({ events, categories, schoolInfo, settings }) {
+  return {
+    events: Object.fromEntries(Object.entries(events).filter(([, list]) => list?.length)
+      // eslint-disable-next-line no-unused-vars
+      .map(([day, list]) => [day, list.map(({ id, ...rest }) => rest)])),
+    categories, settings,
+    schoolInfo: { ...schoolInfo, logo: null, bannerImage: null },
+  }
+}
+
+/** Gives events from a link their ids back. */
+export function fromLink(state) {
+  if (!state?.events) return state
+  return {
+    ...state,
+    events: Object.fromEntries(Object.entries(state.events).map(([day, list]) =>
+      [day, (list || []).map((ev, i) => ({ ...ev, id: ev.id || `ev-${day}-${i}` }))])),
+  }
+}
+
 /**
- * Generate a full shareable URL with the calendar state embedded
+ * Generate a full shareable URL with the calendar state embedded,
+ * or null when the calendar is too full for a link that would open.
  */
 export function generateShareUrl(state) {
-  const encoded = encodeCalendarState(state)
+  const encoded = encodeCalendarState(forLink(state))
   if (!encoded) return null
-  const base = window.location.origin + window.location.pathname
-  return `${base}?cal=${encoded}`
+  const url = `${window.location.origin}${window.location.pathname}?cal=${encoded}`
+  return url.length > MAX_LINK ? null : url
 }
 
 /**
@@ -44,7 +69,7 @@ export function getSharedState() {
   const params = new URLSearchParams(window.location.search)
   const cal = params.get('cal')
   if (!cal) return null
-  return decodeCalendarState(cal)
+  return fromLink(decodeCalendarState(cal))
 }
 
 /**

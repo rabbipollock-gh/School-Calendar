@@ -1,102 +1,45 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect } from 'react'
 import { useCalendar } from '../context/CalendarContext.jsx'
 import MonthBlock from './MonthBlock.jsx'
+import MonthView from './MonthView.jsx'
 import MonthEventsPanel from './MonthEventsPanel.jsx'
+import { formatDateKey, parseDateKey } from '../utils/dateUtils.js'
 
-export default function CalendarGrid({ onOpenModal, focusedDate, highlightDate }) {
+const STEP = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
+
+/** Arrow keys move between days, across months. */
+function moveFocus(e) {
+  const from = e.target.closest?.('[data-date]')?.dataset.date
+  if (!from || !STEP[e.key]) return
+  e.preventDefault()
+  const to = parseDateKey(from)
+  to.setDate(to.getDate() + STEP[e.key])
+  document.querySelector(`[data-date="${formatDateKey(to)}"]`)?.focus()
+}
+
+export default function CalendarGrid({ view, monthIndex, onChangeMonth, onOpenMonth, onOpenModal, highlightDate }) {
   const { state, academicMonths } = useCalendar()
-  const { settings } = state
 
-  // Mobile: single-month swipe view
-  const [mobileMonthIdx, setMobileMonthIdx] = useState(() => {
-    const now = new Date()
-    const idx = academicMonths.findIndex(m => m.year === now.getFullYear() && m.month === now.getMonth())
-    return idx >= 0 ? idx : 0
-  })
-
-  // Reset mobile month index when academic year changes
-  React.useEffect(() => {
-    setMobileMonthIdx(0)
-  }, [academicMonths])
-
-  const scrollToDate = (dateKey) => {
-    if (!dateKey) return
-    setTimeout(() => {
-      const el = document.querySelector(`[data-date="${dateKey}"]`)
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }, 100)
-  }
-
-  // Expose scroll for parent
-  React.useEffect(() => {
-    if (highlightDate) scrollToDate(highlightDate)
+  useEffect(() => {
+    if (!highlightDate) return
+    const t = setTimeout(() => document.querySelector(`[data-date="${highlightDate}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100)
+    return () => clearTimeout(t)
   }, [highlightDate])
 
   return (
-    <>
-      {/* Desktop: 4-column grid, column-first order (Aug/Sep/Oct in col 1, etc.) */}
-      <div
-        id="calendar-grid"
-        className="hidden md:grid grid-cols-4 gap-4 p-4"
-      >
-        {academicMonths.map(({ year, month }) => (
-            <MonthBlock
-              key={`${year}-${month}`}
-              year={year}
-              month={month}
-              onOpenModal={onOpenModal}
-              focusedDate={focusedDate}
-            />
-          ))}
-      </div>
-
-      {/* Bottom events panel (desktop) */}
-      {settings.eventsPanel === 'bottom' && (
-        <MonthEventsPanel onOpenModal={onOpenModal} />
+    <div onKeyDown={moveFocus}>
+      {view === 'month' ? (
+        <MonthView index={monthIndex} onChangeIndex={onChangeMonth} onOpenModal={onOpenModal} highlightDate={highlightDate} />
+      ) : (
+        <>
+          <div id="calendar-grid" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 items-start gap-4 p-3 md:p-5 pb-24 md:pb-5">
+            {academicMonths.map(({ year, month }, i) => (
+              <MonthBlock key={`${year}-${month}`} year={year} month={month} onOpenModal={onOpenModal} onOpenMonth={() => onOpenMonth(i)} highlightDate={highlightDate} />
+            ))}
+          </div>
+          {state.settings.eventsPanel === 'bottom' && <MonthEventsPanel onOpenModal={onOpenModal} />}
+        </>
       )}
-
-      {/* Mobile: single-month with prev/next nav */}
-      <div className="md:hidden flex flex-col h-full">
-        {/* Month nav */}
-        <div className="flex items-center justify-between px-4 py-2 bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 sticky top-[56px] z-30">
-          <button
-            onClick={() => setMobileMonthIdx(i => Math.max(0, i - 1))}
-            disabled={mobileMonthIdx === 0}
-            className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-30 transition"
-          >‹</button>
-          <span className="text-sm font-semibold text-gray-700 dark:text-gray-200">
-            {['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][academicMonths[mobileMonthIdx].month]}
-            {' '}{academicMonths[mobileMonthIdx].year}
-          </span>
-          <button
-            onClick={() => setMobileMonthIdx(i => Math.min(academicMonths.length - 1, i + 1))}
-            disabled={mobileMonthIdx === academicMonths.length - 1}
-            className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-30 transition"
-          >›</button>
-        </div>
-
-        {/* Month dots indicator */}
-        <div className="flex justify-center gap-1 py-1.5 bg-white dark:bg-gray-800">
-          {academicMonths.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => setMobileMonthIdx(i)}
-              className={`w-1.5 h-1.5 rounded-full transition ${i === mobileMonthIdx ? 'bg-[#1e3a5f] dark:bg-blue-400' : 'bg-gray-300 dark:bg-gray-600'}`}
-            />
-          ))}
-        </div>
-
-        {/* Single month view */}
-        <div className="flex-1 overflow-y-auto p-3">
-          <MonthBlock
-            key={`${academicMonths[mobileMonthIdx].year}-${academicMonths[mobileMonthIdx].month}`}
-            year={academicMonths[mobileMonthIdx].year}
-            month={academicMonths[mobileMonthIdx].month}
-            onOpenModal={onOpenModal}
-            focusedDate={focusedDate}
-          />
-        </div>
-      </div>
-    </>
+    </div>
   )
 }
