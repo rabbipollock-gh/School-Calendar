@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react'
 import { useCalendar } from '../context/CalendarContext.jsx'
 import { getHolidaySuggestions } from '../data/hebrewCalendar.js'
+import { hebrewYearFor } from '../utils/hebrewDate.js'
 import { parseDateKey } from '../utils/dateUtils.js'
 import { nanoid } from '../utils/nanoid.js'
 
@@ -59,7 +60,7 @@ export default function HolidaySuggestionsPanel({ isOpen, onClose, onOpenModal }
         <div className="px-5 py-4 bg-[#6b4fa8] flex items-center justify-between shrink-0">
           <div>
             <h2 className="text-white font-bold text-lg">✡️ Holiday Suggestions</h2>
-            <p className="text-white/70 text-xs">5787 / 2026–2027 Jewish holidays</p>
+            <p className="text-white/70 text-xs">{hebrewYearFor(settings.academicYear)} / {settings.academicYear.replace('-', '–')} Jewish holidays</p>
           </div>
           <button onClick={onClose} className="text-white/60 hover:text-white text-2xl">×</button>
         </div>

@@ -85,6 +85,10 @@ src/
     SchoolCodeGate.jsx       — school code authentication
   utils/
     academicMonths.js        — getAcademicMonths(academicYear) shared utility
+    hebrewDate.js            — Hebrew ⇄ civil date conversion (no yearly tables)
+    schoolDays.js            — student / staff-only / no-school day counts
+    syncCompare.js           — compares device and cloud copies; decides none / upload / ask
+    nextYear.js, nextYearState.js — starts next year as a separate calendar
     exportPDF.js             — all 6 PDF styles
     exportPPTX.js            — PowerPoint export
     exportICS.js             — iCalendar export
@@ -102,8 +106,8 @@ src/
   data/
     defaultCategories.js     — built-in categories (no-school, holiday, etc.)
     defaultEvents.js         — YAYOE pre-loaded events + empty default
-    hebrewCalendar.js        — ROSH_CHODESH_MAP dates
-    hebrewMonthNames.js      — getHebrewMonthLabel(year, month)
+    hebrewCalendar.js        — Rosh Chodesh, holiday badges, suggestions (calculated for any year)
+    hebrewMonthNames.js      — getHebrewMonthLabel(year, month, shabbatLabel)
 ```
 
 ## Development
@@ -112,6 +116,7 @@ src/
 npm run dev      # start dev server (Vite, hot reload)
 npm run build    # production build → dist/
 npm run preview  # preview production build
+npm test         # unit tests (Node's built-in runner, tests/)
 ```
 
 ## Important Patterns
@@ -119,6 +124,9 @@ npm run preview  # preview production build
 - **Never hardcode years.** All month arrays must come from `getAcademicMonths(academicYear)` or `useCalendar().academicMonths`.
 - **PDF preview uses canvas** (pdf.js CDN), not `<iframe>` or `<object>` — required for Safari compatibility.
 - **PDF preview returns data URI** (`doc.output('datauristring')`), download returns saved file.
+- **Never hand-type Jewish dates.** Use `fromHebrewDate()` / `getHolidayMap(academicYear)`.
+- **Cloud sync**: never decide by clock time. `_cloudVersion` records which cloud row a device copy is based on; if contents differ and it doesn't match, ask the user.
+- **Switching calendars** must go through `openCalendar(id)` in schoolCode.js.
 - **readOnly** must be checked before any dispatch that modifies state.
 - **School-specific storage**: localStorage key includes school code — changing school code creates a fresh calendar.
 - **circularCropImage()** in exportPDF.js crops any logo to a circle before embedding in PDFs.

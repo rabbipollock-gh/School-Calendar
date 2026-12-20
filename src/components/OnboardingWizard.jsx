@@ -1,5 +1,7 @@
 import React, { useState, useRef } from 'react'
 import { useAuth } from '../context/AuthContext.jsx'
+import { getAcademicYearOptions } from '../utils/academicMonths.js'
+import { hebrewYearFor } from '../utils/hebrewDate.js'
 import { useCalendar } from '../context/CalendarContext.jsx'
 import { THEME_MAP } from '../utils/themeUtils.js'
 
@@ -246,9 +248,9 @@ export default function OnboardingWizard({ preview = false, onClose }) {
           <div className="space-y-4">
             <p className="text-xs text-gray-400">Which academic year are you building this calendar for?</p>
             <Field label="Academic Year">
-              <select value={academicYear} onChange={e => setAcademicYear(e.target.value)} className={cls}>
-                {[2025,2026,2027,2028,2029,2030].map(y => (
-                  <option key={y} value={`${y}-${y+1}`}>{y}–{y+1}</option>
+              <select value={academicYear} onChange={e => { setAcademicYear(e.target.value); setHebrewYear(String(hebrewYearFor(e.target.value))) }} className={cls}>
+                {getAcademicYearOptions(academicYear).map(y => (
+                  <option key={y} value={y}>{y.replace('-', '–')}</option>
                 ))}
               </select>
             </Field>

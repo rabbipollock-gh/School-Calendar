@@ -26,9 +26,11 @@ export async function loadFromCloud(userId, slug) {
 }
 
 // ── Save one calendar's data + metadata (upsert by user_id + slug) ──────────
+// Returns the saved row's updated_at, or null if the save failed.
 export async function saveToCloud(userId, slug, calendarState) {
   const { events, categories, schoolInfo, settings, hebrewEventToggles } = calendarState
   logger.debug('sync', 'saveToCloud called', { userId, slug })
+  const updatedAt = new Date().toISOString()
   const { error } = await supabase.from('calendars').upsert(
     {
       user_id: userId,
@@ -36,12 +38,13 @@ export async function saveToCloud(userId, slug, calendarState) {
       name: schoolInfo?.name || 'My Calendar',
       academic_year: settings?.academicYear || '',
       data: { events, categories, schoolInfo, settings, hebrewEventToggles },
-      updated_at: new Date().toISOString(),
+      updated_at: updatedAt,
     },
     { onConflict: 'user_id,slug' }
   )
   if (error) logger.error('sync', 'saveToCloud error', { error: error.message })
   else logger.info('sync', 'saved to cloud successfully', { slug })
+  return error ? null : updatedAt
 }
 
 // ── Load all calendars for user (metadata only — no heavy data) ─────────────

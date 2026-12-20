@@ -3,6 +3,7 @@ import { useCalendar } from '../context/CalendarContext.jsx'
 import DayCell from './DayCell.jsx'
 import NotesStrip from './NotesStrip.jsx'
 import { getDaysInMonth, getFirstDayOfWeek, formatDateKey } from '../utils/dateUtils.js'
+import { countSchoolDays } from '../utils/schoolDays.js'
 import { getHebrewMonthLabel } from '../data/hebrewMonthNames.js'
 
 const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December']
@@ -24,30 +25,14 @@ export default function MonthBlock({ year, month, onOpenModal, focusedDate, onRe
       .reduce((sum, [, evs]) => sum + (evs?.length || 0), 0)
   }, [events, monthKey])
 
-  // Monthly school day count: Mon–Fri, within first/last day bounds, excluding no-school events
+  // Student days this month: Mon–Fri within the school year, minus no-school and staff-only days
   const monthSchoolDays = useMemo(() => {
-    const firstDay = settings.firstDayOfSchool
-    const lastDay  = settings.lastDayOfSchool
-    const rangeStart = firstDay ? new Date(firstDay + 'T00:00:00') : null
-    const rangeEnd   = lastDay  ? new Date(lastDay  + 'T00:00:00') : null
-
-    const noSchoolDates = new Set(
-      Object.entries(events)
-        .filter(([dk, evs]) => dk.startsWith(monthKey) && evs.some(e => e.category === 'no-school'))
-        .map(([dk]) => dk)
-    )
-
-    let count = 0
-    days.forEach(date => {
-      const dow = date.getDay()
-      if (dow === 0 || dow === 6) return // skip weekends
-      if (rangeStart && date < rangeStart) return // before first day of school
-      if (rangeEnd   && date > rangeEnd)   return // after last day of school
-      const dk = formatDateKey(date)
-      if (!noSchoolDates.has(dk)) count++
-    })
-    return count
-  }, [days, events, monthKey, settings.firstDayOfSchool, settings.lastDayOfSchool])
+    const monthStart = formatDateKey(days[0])
+    const monthEnd = formatDateKey(days[days.length - 1])
+    const first = settings.firstDayOfSchool > monthStart ? settings.firstDayOfSchool : monthStart
+    const last = settings.lastDayOfSchool && settings.lastDayOfSchool < monthEnd ? settings.lastDayOfSchool : monthEnd
+    return countSchoolDays(first, last, events)?.student ?? 0
+  }, [days, events, settings.firstDayOfSchool, settings.lastDayOfSchool])
 
   const HEADERS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', shabbatLabel.slice(0, 3).toUpperCase()]
 
@@ -140,7 +125,7 @@ export default function MonthBlock({ year, month, onOpenModal, focusedDate, onRe
 
   const handleReset = () => {
     if (readOnly) return
-    if (confirm(`Reset ${MONTH_NAMES[month]} ${year} to default events?`)) {
+    if (confirm(`Remove all events in ${MONTH_NAMES[month]} ${year}?`)) {
       dispatch({ type: 'RESET_MONTH', year, month })
     }
   }

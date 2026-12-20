@@ -21,3 +21,14 @@ export function getAcademicMonths(academicYear) {
     { year: endYear,   month: 5 },  // June
   ]
 }
+
+/** Years offered in the Academic Year menus: last year through four years ahead,
+ *  always including the calendar's own year. */
+export function getAcademicYearOptions(current, today = new Date()) {
+  // The school year turns over in the summer
+  const start = today.getFullYear() - (today.getMonth() < 6 ? 1 : 0)
+  const years = new Set([-1, 0, 1, 2, 3, 4].map(i => start + i))
+  const currentStart = parseInt(current, 10)
+  if (currentStart) years.add(currentStart)
+  return [...years].sort().map(y => `${y}-${y + 1}`)
+}

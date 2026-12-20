@@ -77,6 +77,8 @@ export function duplicateCalendar(sourceId, newName, sourceState) {
   const copy = JSON.parse(JSON.stringify(sourceState))
   copy.schoolInfo = { ...copy.schoolInfo, name: newName.trim() }
   delete copy.undoPast
+  delete copy._savedAt // sync bookkeeping belongs to the original
+  delete copy._cloudVersion
   delete copy.undoFuture
   const key = getStorageKeyForId(newId)
   try {

@@ -10,6 +10,8 @@ import { loadFromCloud, saveToCloud, loadAllCalendarsFromCloud, debounce } from 
 import { upsertCalendarEntry, adoptExistingCalendarIfNeeded, seedIndexFromCloud } from '../utils/calendarManager.js'
 import { useAuth } from './AuthContext.jsx'
 import { logger } from '../utils/logger.js'
+import { compareCalendars, planSync } from '../utils/syncCompare.js'
+import { countSchoolDays } from '../utils/schoolDays.js'
 import { incrementDispatch } from '../utils/sessionMetrics.js'
 
 function getStorageKey() {
@@ -187,6 +189,17 @@ function migrateState(state) {
   return result
 }
 
+/** Turn saved data (browser, cloud or share link) into a complete, current state. */
+function hydrateState(saved) {
+  const migrated = migrateState(saved)
+  return {
+    ...buildInitialState(), ...migrated,
+    // Deep-merge settings so new fields from DEFAULT_SETTINGS survive version upgrades
+    settings: { ...DEFAULT_SETTINGS, ...migrated?.settings },
+    undoPast: [], undoFuture: [],
+  }
+}
+
 function saveToStorage(state) {
   const { undoPast, undoFuture, ...toSave } = state
   try {
@@ -309,14 +322,6 @@ function reducer(state, action) {
           delete newEvents[dk]
         }
       })
-      // Re-add defaults for this month
-      const defaults = normalizeEvents(DEFAULT_EVENTS)
-      Object.entries(defaults).forEach(([dk, evs]) => {
-        const d = new Date(dk + 'T00:00:00')
-        if (d.getFullYear() === year && d.getMonth() === month) {
-          newEvents[dk] = evs
-        }
-      })
       return { ...state, ...pushUndo(state), events: newEvents }
     }
 
@@ -407,8 +412,11 @@ export function CalendarProvider({ children, readOnly = false }) {
   const { session, loading: authLoading } = useAuth()
   const userId = session?.user?.id ?? null
   const [collabUnlocked, setCollabUnlocked] = useState(false)
-  const [cloudToast, setCloudToast] = useState(null) // null | 'synced' | 'newer'
-  const [newerCloudState, setNewerCloudState] = useState(null)
+  const [cloudToast, setCloudToast] = useState(null) // null | 'synced' | 'newer' | 'error'
+  /** Set while the cloud holds a DIFFERENT copy and the user hasn't chosen
+   *  yet: { cloudState, savedAt, cloudUpdatedAt, dates, other }. Cloud saves are
+   *  paused until they choose, so neither copy can overwrite the other. */
+  const [cloudConflict, setCloudConflict] = useState(null)
   const debouncedSaveRef = useRef(null)
   /** Slug whose cloud row we have successfully READ. Cloud writes are refused
    *  for any other slug — never overwrite a calendar we haven't loaded. */
@@ -418,22 +426,34 @@ export function CalendarProvider({ children, readOnly = false }) {
     reducer,
     null,
     () => {
-      if (sharedState) return {
-        ...buildInitialState(), ...migrateState(sharedState),
-        // Deep-merge settings so new fields from DEFAULT_SETTINGS survive version upgrades
-        settings: { ...DEFAULT_SETTINGS, ...migrateState(sharedState)?.settings },
-        undoPast: [], undoFuture: [],
-      }
+      if (sharedState) return hydrateState(sharedState)
       const stored = loadFromStorage()
-      if (stored) return {
-        ...buildInitialState(), ...migrateState(stored),
-        // Deep-merge settings so new fields from DEFAULT_SETTINGS survive version upgrades
-        settings: { ...DEFAULT_SETTINGS, ...migrateState(stored)?.settings },
-        undoPast: [], undoFuture: [],
-      }
+      if (stored) return hydrateState(stored)
       return buildInitialState()
     }
   )
+
+  // Latest state for the async cloud load, which can finish after an edit
+  const stateRef = useRef(state)
+  useEffect(() => { stateRef.current = state }, [state])
+
+  /** updated_at of the cloud row this copy is based on. If the cloud still has
+   *  that version, our differences are simply newer edits; if not, someone
+   *  changed it elsewhere (or this copy never came from the cloud) and we ask. */
+  const cloudVersion = useRef(null)
+  const uploadRef = useRef(async (s, uid, slug) => {
+    const key = `yayoe-calendar-v1-${slug}`
+    const savedAt = await saveToCloud(uid, slug, s)
+    if (!savedAt) return false
+    cloudVersion.current = savedAt
+    try {
+      const raw = JSON.parse(localStorage.getItem(key))
+      if (raw) localStorage.setItem(key, JSON.stringify({ ...raw, _cloudVersion: savedAt }))
+    } catch { /* storage full — we'll ask next time instead of guessing */ }
+    return true
+  })
+  /** What this page started with, to tell a real edit from an untouched calendar */
+  const [initialState] = useState(state)
 
   // ── Cloud sync: load when userId becomes available ────────────────────────
   useEffect(() => {
@@ -455,6 +475,7 @@ export function CalendarProvider({ children, readOnly = false }) {
     }
 
     const slug = getSchoolCode() || 'default'
+    const storageKey = getStorageKey() // pinned: the hash may change while we wait
     // Block cloud writes for this slug until the read below settles — see the
     // guard in the save effect.
     cloudReadyForSlug.current = null
@@ -466,11 +487,14 @@ export function CalendarProvider({ children, readOnly = false }) {
         if (allEntries) seedIndexFromCloud(allEntries)
       } catch {}
 
+      const localRaw = localStorage.getItem(storageKey)
       if (!cloud) {
-        const hasLocalEvents = Object.keys(state.events || {}).length > 0
+        // Only upload something actually saved here — never the untouched starter calendar
+        const hasLocalEvents = !!localRaw && Object.keys(stateRef.current.events || {}).length > 0
         if (hasLocalEvents) {
           logger.info('sync', 'no cloud data — uploading local state with events')
-          saveToCloud(userId, slug, state).then(() => {
+          uploadRef.current(stateRef.current, userId, slug).then(saved => {
+            if (!saved) return
             setCloudToast('synced')
             setTimeout(() => setCloudToast(null), 3500)
           })
@@ -480,28 +504,32 @@ export function CalendarProvider({ children, readOnly = false }) {
         return
       }
 
-      const localRaw = localStorage.getItem(getStorageKey())
-      const localSavedAt = localRaw ? JSON.parse(localRaw)?._savedAt : null
-      logger.debug('sync', 'comparing timestamps', { cloudUpdatedAt: cloud.updatedAt, localSavedAt })
+      const local = localRaw ? JSON.parse(localRaw) : null
+      const cloudState = hydrateState(cloud.data)
 
-      if (!localSavedAt) {
+      if (!local?._savedAt) {
         // Fresh computer with no local data — auto-apply cloud silently
         logger.info('sync', 'no local data — auto-applying cloud state')
-        const migrated = migrateState(cloud.data)
-        dispatch({ type: 'LOAD_STATE', state: {
-          ...buildInitialState(), ...migrated,
-          settings: { ...DEFAULT_SETTINGS, ...migrated?.settings },
-          undoPast: [], undoFuture: [],
-        }})
+        cloudVersion.current = cloud.updatedAt
+        dispatch({ type: 'LOAD_STATE', state: cloudState })
         setCloudToast('synced')
         setTimeout(() => setCloudToast(null), 3500)
-      } else if (new Date(cloud.updatedAt) > new Date(localSavedAt)) {
-        logger.info('sync', 'cloud is newer — showing prompt')
-        setNewerCloudState(cloud.data)
-        setCloudToast('newer')
-      } else {
-        logger.info('sync', 'local is same or newer — no prompt needed')
+        return
       }
+
+      const diff = compareCalendars(stateRef.current, cloudState)
+      const plan = planSync({ same: diff.same, localCloudVersion: local._cloudVersion, cloudUpdatedAt: cloud.updatedAt })
+      logger.info('sync', 'compared with cloud', { plan, dates: diff.dates.length, other: diff.other })
+      if (plan === 'ask') {
+        setCloudConflict({
+          cloudState, savedAt: local._savedAt, cloudUpdatedAt: cloud.updatedAt,
+          dates: diff.dates, other: diff.other,
+        })
+        setCloudToast('newer')
+        return
+      }
+      cloudVersion.current = cloud.updatedAt
+      if (plan === 'upload') uploadRef.current(stateRef.current, userId, slug)
       } finally {
         // The READ succeeded (whatever it found), so writing this slug is now
         // safe. In `finally` because the branches above return early.
@@ -510,7 +538,10 @@ export function CalendarProvider({ children, readOnly = false }) {
     })
       // Deliberately do NOT unblock here: if we couldn't read the cloud, we
       // must never overwrite it with whatever local state we happen to hold.
-      .catch(err => logger.error('sync', 'cloud load failed', { error: err?.message }))
+      .catch(err => {
+        logger.error('sync', 'cloud load failed', { error: err?.message })
+        setCloudToast('error')
+      })
   }, [userId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Cloud sync: save on every state change (debounced 2s) ─────────────────
@@ -525,11 +556,12 @@ export function CalendarProvider({ children, readOnly = false }) {
     if (sharedState || !userId) return
     const slug = getSchoolCode() || 'default'
     if (cloudReadyForSlug.current !== slug) return
+    if (cloudConflict) return // user hasn't chosen which copy to keep
     if (!debouncedSaveRef.current) {
-      debouncedSaveRef.current = debounce((s, uid, sl) => saveToCloud(uid, sl, s), 2000)
+      debouncedSaveRef.current = debounce((...args) => uploadRef.current(...args), 2000)
     }
     debouncedSaveRef.current(state, userId, slug)
-  }, [state, userId, sharedState]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [state, userId, sharedState, cloudConflict]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── One-time migration: register existing calendar in index on first load ──
   useEffect(() => {
@@ -563,8 +595,14 @@ export function CalendarProvider({ children, readOnly = false }) {
     if (sharedState) return
     if (authLoading) return
     if (userId && cloudReadyForSlug.current !== (getSchoolCode() || 'default')) return
-    saveToStorage({ ...state, _savedAt: new Date().toISOString() })
-  }, [state, sharedState, userId, authLoading])
+    // Never store an untouched starter calendar: before sign-in it would otherwise
+    // pass for real data and later compete with the real calendar in the cloud.
+    if (state === initialState && !localStorage.getItem(getStorageKey())) return
+    // While a cloud conflict is unresolved cloudVersion keeps its old value, so
+    // edits are kept here and the question is asked again next time.
+    const { _cloudVersion } = loadFromStorage() || {}
+    saveToStorage({ ...state, _savedAt: new Date().toISOString(), _cloudVersion: cloudVersion.current ?? _cloudVersion })
+  }, [state, sharedState, userId, authLoading, cloudConflict, initialState])
 
   // Keyboard undo/redo
   useEffect(() => {
@@ -589,37 +627,23 @@ export function CalendarProvider({ children, readOnly = false }) {
   // Maps dateKey → school day number (1-based). Only populated when toggle is on.
   const schoolDayMap = useMemo(() => {
     const { showSchoolDayNumbers, firstDayOfSchool, lastDayOfSchool } = state.settings
-    if (!showSchoolDayNumbers || !firstDayOfSchool || !lastDayOfSchool) return {}
-    const map = {}
-    let count = 0
-    const cur = new Date(firstDayOfSchool + 'T00:00:00')
-    const end = new Date(lastDayOfSchool  + 'T00:00:00')
-    while (cur <= end) {
-      const dow = cur.getDay()
-      if (dow !== 0 && dow !== 6) {
-        const dk = `${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,'0')}-${String(cur.getDate()).padStart(2,'0')}`
-        const isNoSchool = (state.events[dk] || []).some(e => e.category === 'no-school')
-        if (!isNoSchool) map[dk] = ++count
-      }
-      cur.setDate(cur.getDate() + 1)
-    }
-    return map
-  }, [state.settings.showSchoolDayNumbers, state.settings.firstDayOfSchool, state.settings.lastDayOfSchool, state.events])
+    if (!showSchoolDayNumbers) return {}
+    return countSchoolDays(firstDayOfSchool, lastDayOfSchool, state.events)?.numbers ?? {}
+  }, [state.settings, state.events])
 
   function acceptCloudVersion() {
-    if (!newerCloudState) return
-    const migrated = migrateState(newerCloudState)
-    dispatch({ type: 'LOAD_STATE', state: {
-      ...buildInitialState(), ...migrated,
-      settings: { ...DEFAULT_SETTINGS, ...migrated?.settings },
-      undoPast: [], undoFuture: [],
-    }})
-    setNewerCloudState(null)
+    if (!cloudConflict) return
+    cloudVersion.current = cloudConflict.cloudUpdatedAt
+    dispatch({ type: 'LOAD_STATE', state: cloudConflict.cloudState })
+    setCloudConflict(null)
     setCloudToast(null)
   }
 
-  function dismissCloudToast() {
-    setNewerCloudState(null)
+  // Clearing the conflict lets the cloud save effect run, which makes the cloud
+  // match this device. That only ever happens because the user chose it.
+  function keepLocalVersion() {
+    if (cloudConflict) cloudVersion.current = cloudConflict.cloudUpdatedAt
+    setCloudConflict(null)
     setCloudToast(null)
   }
 
@@ -635,9 +659,9 @@ export function CalendarProvider({ children, readOnly = false }) {
     academicMonths,
     schoolDayMap,
     cloudToast,
-    newerCloudState,
+    cloudConflict,
     acceptCloudVersion,
-    dismissCloudToast,
+    keepLocalVersion,
   }
 
   return <CalendarContext.Provider value={value}>{children}</CalendarContext.Provider>

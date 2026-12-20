@@ -1,7 +1,7 @@
 import React, { useRef } from 'react'
 import { useCalendar } from '../context/CalendarContext.jsx'
 import { parseCSV } from '../utils/importCSV.js'
-import { formatDateKey } from '../utils/dateUtils.js'
+import { countSchoolDays } from '../utils/schoolDays.js'
 
 function getInitials(name) {
   return (name || 'YA')
@@ -12,34 +12,6 @@ function getInitials(name) {
     .toUpperCase()
 }
 
-function computeSchoolDays(firstDay, lastDay, events) {
-  if (!firstDay || !lastDay) return null
-  const start = new Date(firstDay + 'T00:00:00')
-  const end   = new Date(lastDay  + 'T00:00:00')
-  if (isNaN(start) || isNaN(end) || end < start) return null
-
-  // Collect all date keys that have at least one no-school event
-  const noSchoolDates = new Set()
-  Object.entries(events).forEach(([dateKey, evs]) => {
-    if (evs.some(e => e.category === 'no-school')) {
-      noSchoolDates.add(dateKey)
-    }
-  })
-
-  let total = 0
-  let noSchoolCount = 0
-  const cur = new Date(start)
-  while (cur <= end) {
-    const dow = cur.getDay() // 0=Sun, 6=Sat
-    if (dow !== 0 && dow !== 6) {
-      total++
-      if (noSchoolDates.has(formatDateKey(cur))) noSchoolCount++
-    }
-    cur.setDate(cur.getDate() + 1)
-  }
-  return { total, noSchoolCount, schoolDays: total - noSchoolCount }
-}
-
 export default function Sidebar({ onOpenCategories, onOpenSettings, onOpenBulk }) {
   const { state, dispatch } = useCalendar()
   const { categories, schoolInfo, settings } = state
@@ -47,7 +19,7 @@ export default function Sidebar({ onOpenCategories, onOpenSettings, onOpenBulk }
   const [importToast, setImportToast] = React.useState(null)
 
   const schoolDayStats = React.useMemo(
-    () => computeSchoolDays(settings.firstDayOfSchool, settings.lastDayOfSchool, state.events),
+    () => countSchoolDays(settings.firstDayOfSchool, settings.lastDayOfSchool, state.events),
     [settings.firstDayOfSchool, settings.lastDayOfSchool, state.events]
   )
 
@@ -139,13 +111,14 @@ export default function Sidebar({ onOpenCategories, onOpenSettings, onOpenBulk }
             <div className="flex items-end justify-between">
               <div>
                 <span className="text-2xl font-bold text-emerald-700 dark:text-emerald-300 leading-none">
-                  {schoolDayStats.schoolDays}
+                  {schoolDayStats.student}
                 </span>
-                <span className="text-[11px] text-emerald-600 dark:text-emerald-400 ml-1">days</span>
+                <span className="text-[11px] text-emerald-600 dark:text-emerald-400 ml-1">student days</span>
               </div>
               <div className="text-right text-[10px] text-gray-500 dark:text-gray-400 leading-snug">
-                <div>{schoolDayStats.total} weekdays</div>
-                <div>− {schoolDayStats.noSchoolCount} no-school</div>
+                <div>{schoolDayStats.weekdays} weekdays</div>
+                <div>− {schoolDayStats.off} no-school</div>
+                {schoolDayStats.staff > 0 && <div>− {schoolDayStats.staff} staff only</div>}
               </div>
             </div>
           </div>

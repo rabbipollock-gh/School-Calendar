@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
-import { slugify } from '../utils/schoolCode.js'
+import { slugify, isChosenCalendar } from '../utils/schoolCode.js'
 
 const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
@@ -30,7 +30,8 @@ export function AuthProvider({ children }) {
     const { data } = await supabase.from('profiles').select('*').eq('id', userId).single()
     if (data) {
       setProfile(data)
-      if (window.location.hash.slice(1) !== data.school_code) {
+      // Go to the school's main calendar, unless the user switched to another one
+      if (window.location.hash.slice(1) !== data.school_code && !isChosenCalendar()) {
         window.location.hash = data.school_code
       }
     }
@@ -72,6 +73,8 @@ export function AuthProvider({ children }) {
         school_code: schoolCode,
       })
       if (profileError) throw profileError
+      // Set before onboarding starts: changing calendars reloads what's on screen
+      window.location.hash = schoolCode
       setIsNewUser(true)
     }
 

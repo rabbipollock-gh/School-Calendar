@@ -150,6 +150,6 @@ export async function exportPPTX(state) {
     x: SB_X, y: 6.8, w: 2, h: 0.6, fontSize: 5, color: '666666',
   })
 
-  const filename = `${(schoolInfo.name || 'YAYOE').replace(/\s+/g, '-')}-Calendar-2026-27.pptx`
+  const filename = `${(schoolInfo.name || 'YAYOE').replace(/\s+/g, '-')}-Calendar-${settings.academicYear || '2026-2027'}.pptx`
   await pptx.writeFile({ fileName: filename })
 }

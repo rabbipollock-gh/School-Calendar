@@ -2,6 +2,11 @@ import React, { useRef, useState, useCallback } from 'react'
 import { useCalendar } from '../context/CalendarContext.jsx'
 import { THEME_MAP } from '../utils/themeUtils.js'
 import { HEBREW_HOLIDAY_GROUPS } from '../data/hebrewCalendar.js'
+import { getAcademicYearOptions } from '../utils/academicMonths.js'
+import { hebrewYearFor } from '../utils/hebrewDate.js'
+import { createNextYearCalendar, nextAcademicYear } from '../utils/nextYear.js'
+import { openCalendar } from '../utils/schoolCode.js'
+import { useAuth } from '../context/AuthContext.jsx'
 import { APP_VERSION } from '../version.js'
 import SchoolHoursEditor from './SchoolHoursEditor.jsx'
 
@@ -14,8 +19,10 @@ const THEME_GROUPS = [
 ]
 
 export default function SettingsDrawer({ isOpen, onClose, onOpenCategories, onOpenTemplates, onOpenDiagnostics, onPreviewOnboarding }) {
-  const { state, dispatch, readOnly } = useCalendar()
+  const { state, dispatch, readOnly, isSharedView } = useCalendar()
+  const { session } = useAuth()
   const { schoolInfo, settings } = state
+  const [creatingYear, setCreatingYear] = useState(false)
   const fileInputRef = useRef(null)
   const importRef = useRef(null)
   const [savedToast, setSavedToast] = useState(false)
@@ -71,11 +78,18 @@ export default function SettingsDrawer({ isOpen, onClose, onOpenCategories, onOp
     reader.readAsText(file)
   }
 
-  const handleCloneLastYear = () => {
-    if (!confirm('Advance to the next academic year and clear all events? School info and categories are kept.')) return
-    const [start, end] = (state.settings.academicYear || '2026-2027').split('-').map(Number)
-    const newYear = `${start + 1}-${end + 1}`
-    dispatch({ type: 'LOAD_STATE', state: { ...state, events: {}, settings: { ...state.settings, academicYear: newYear } } })
+  const nextYear = nextAcademicYear(settings.academicYear)
+
+  const handleStartNextYear = async () => {
+    if (!confirm(`Create a separate ${nextYear.replace('-', '–')} calendar?\n\nIt starts with your school info, categories and colors, and no events. This year's calendar stays exactly as it is. You can switch between them under Calendars.`)) return
+    setCreatingYear(true)
+    try {
+      const { id } = await createNextYearCalendar(state, session?.user?.id ?? null)
+      openCalendar(id)
+    } catch (e) {
+      alert(e.message)
+      setCreatingYear(false)
+    }
   }
 
   return (
@@ -233,12 +247,16 @@ export default function SettingsDrawer({ isOpen, onClose, onOpenCategories, onOp
               <Field label="Academic Year">
                 <select
                   value={settings.academicYear}
-                  onChange={e => updateSettings('academicYear', e.target.value)}
+                  onChange={e => {
+                    if (readOnly) return
+                    dispatch({ type: 'UPDATE_SETTINGS', settings: { academicYear: e.target.value, hebrewYear: String(hebrewYearFor(e.target.value)) } })
+                    flashSaved()
+                  }}
                   disabled={readOnly}
                   className={inputCls}
                 >
-                  {[2025,2026,2027,2028,2029,2030].map(y => (
-                    <option key={y} value={`${y}-${y+1}`}>{y}–{y+1}</option>
+                  {getAcademicYearOptions(settings.academicYear).map(y => (
+                    <option key={y} value={y}>{y.replace('-', '–')}</option>
                   ))}
                 </select>
               </Field>
@@ -256,7 +274,7 @@ export default function SettingsDrawer({ isOpen, onClose, onOpenCategories, onOp
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
                   <label className="text-sm text-gray-700 dark:text-gray-300">Show School Day Numbers</label>
-                  <p className="text-[11px] text-gray-400 dark:text-gray-500">Numbers each school day (Mon–Fri, skipping no-school days) in the calendar cells</p>
+                  <p className="text-[11px] text-gray-400 dark:text-gray-500">Numbers each school day (Mon–Fri, skipping no-school and staff-only days) in the calendar cells</p>
                   {settings.showSchoolDayNumbers && (!settings.firstDayOfSchool || !settings.lastDayOfSchool) && (
                     <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">⚠ Set First &amp; Last Day of School above to activate</p>
                   )}
@@ -516,12 +534,15 @@ export default function SettingsDrawer({ isOpen, onClose, onOpenCategories, onOp
                   📂 Import Backup JSON
                 </button>
               )}
-              <button
-                onClick={handleCloneLastYear}
-                className="w-full text-sm border border-amber-200 text-amber-700 dark:border-amber-800 dark:text-amber-400 rounded-xl px-4 py-2.5 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition text-left"
-              >
-                📋 Start New Academic Year (clears events)
-              </button>
+              {!isSharedView && (
+                <button
+                  onClick={handleStartNextYear}
+                  disabled={creatingYear}
+                  className="w-full text-sm border border-blue-200 text-blue-700 dark:border-blue-800 dark:text-blue-300 rounded-xl px-4 py-2.5 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition text-left disabled:opacity-50"
+                >
+                  📋 {creatingYear ? 'Creating…' : `Start ${nextYear.replace('-', '–')} as a new calendar`}
+                </button>
+              )}
               {!readOnly && (
                 <button
                   onClick={() => { if (confirm('Reset ALL data to factory defaults?')) dispatch({ type: 'RESET_ALL' }) }}

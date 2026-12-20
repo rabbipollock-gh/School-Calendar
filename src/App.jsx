@@ -24,9 +24,11 @@ import YayoePasswordGate, { isYayoeUnlocked } from './components/YayoePasswordGa
 // Initialize error log interception as early as possible
 import './utils/errorLog.js'
 
+const shortTime = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+
 export default function App() {
   const { session, loading: authLoading, isNewUser } = useAuth()
-  const { state, isSharedView, cloudToast, acceptCloudVersion, dismissCloudToast } = useCalendar()
+  const { state, isSharedView, cloudToast, cloudConflict, acceptCloudVersion, keepLocalVersion } = useCalendar()
 
   // All hooks must come before any conditional returns (Rules of Hooks)
   const [yayoeUnlocked, setYayoeUnlocked] = useState(isYayoeUnlocked)
@@ -266,25 +268,45 @@ export default function App() {
           <span>☁️</span> Synced from cloud
         </div>
       )}
-      {cloudToast === 'newer' && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-2xl shadow-2xl px-5 py-4 flex items-center gap-4 max-w-sm w-[calc(100%-2rem)]">
+      {cloudToast === 'error' && (
+        <div role="alert" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-red-700 text-white rounded-2xl shadow-2xl px-5 py-4 flex items-center gap-4 max-w-md w-[calc(100%-2rem)]">
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold">Couldn't reach the cloud</p>
+            <p className="text-xs mt-0.5">This may not be your latest calendar, and changes are not being saved. Check your internet connection, then try again.</p>
+          </div>
+          <button
+            onClick={() => window.location.reload()}
+            className="shrink-0 px-3 py-1.5 bg-white text-red-700 text-xs font-bold rounded-lg"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+      {cloudToast === 'newer' && cloudConflict && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-2xl shadow-2xl px-5 py-4 flex items-center gap-4 max-w-md w-[calc(100%-2rem)]">
           <span className="text-2xl shrink-0">☁️</span>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-gray-800 dark:text-gray-100">Cloud version available</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">A newer version of your calendar is saved in the cloud. Load it now?</p>
+            <p className="text-sm font-bold text-gray-800 dark:text-gray-100">The cloud has a different copy</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              Cloud: saved {shortTime(cloudConflict.cloudUpdatedAt)}. This device: {shortTime(cloudConflict.savedAt)}.{' '}
+              {cloudConflict.dates.length > 0
+                ? `${cloudConflict.dates.length} ${cloudConflict.dates.length === 1 ? 'date is' : 'dates are'} different${cloudConflict.other ? ', plus some settings' : ''}.`
+                : 'The events are the same, but some settings are different.'}{' '}
+              Whichever you pick replaces the other.
+            </p>
           </div>
           <div className="flex flex-col gap-1.5 shrink-0">
             <button
               onClick={acceptCloudVersion}
               className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition"
             >
-              Load
+              Use cloud copy
             </button>
             <button
-              onClick={dismissCloudToast}
+              onClick={keepLocalVersion}
               className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-600 dark:text-gray-300 text-xs rounded-lg transition"
             >
-              Keep local
+              Keep this copy
             </button>
           </div>
         </div>

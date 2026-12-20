@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useCalendar } from '../context/CalendarContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
-import { getSchoolCode } from '../utils/schoolCode.js'
+import { getSchoolCode, openCalendar } from '../utils/schoolCode.js'
 import {
   getCalendarIndex,
   getTrashIndex,
@@ -76,9 +76,11 @@ export default function CalendarManagerModal({ onClose }) {
     if (!newName.trim()) return
     try {
       const id = createCalendar(newName)
-      if (userId) await saveToCloud(userId, id, {})
-      window.location.hash = id
-      window.location.reload()
+      // Explicitly blank, so a name containing "yayoe" doesn't pull in the starter events
+      const blank = { events: {} }
+      localStorage.setItem(getStorageKeyForId(id), JSON.stringify(blank))
+      if (userId) await saveToCloud(userId, id, blank)
+      openCalendar(id)
     } catch (e) {
       setError(e.message)
     }
@@ -86,8 +88,7 @@ export default function CalendarManagerModal({ onClose }) {
 
   function handleSwitch(id) {
     if (id === currentId) return
-    window.location.hash = id
-    window.location.reload()
+    openCalendar(id)
   }
 
   async function handleDuplicateConfirm(sourceId) {
@@ -102,8 +103,7 @@ export default function CalendarManagerModal({ onClose }) {
         delete copy.undoPast; delete copy.undoFuture
         await saveToCloud(userId, newId, copy)
       }
-      window.location.hash = newId
-      window.location.reload()
+      openCalendar(newId)
     } catch (e) {
       setError(e.message)
       setDuplicatingId(null)
@@ -139,8 +139,7 @@ export default function CalendarManagerModal({ onClose }) {
       softDeleteCalendar(id)
       if (userId) await updateCalendarStatus(userId, id, 'deleted', new Date().toISOString())
       if (isActive && next) {
-        window.location.hash = next.id
-        window.location.reload()
+        openCalendar(next.id)
       } else {
         refreshAll()
       }
