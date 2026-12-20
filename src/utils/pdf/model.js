@@ -43,6 +43,22 @@ function schoolHours(info) {
   return { rows, footnote: '' }
 }
 
+/** Dates that stand alone: "Sep 7", "Aug 20–21, 24–25", "Sep 23 – Oct 5". */
+function longDates(groups) {
+  let month = ''
+  return groups.map(g => {
+    const [a, b] = [parseDateKey(g[0]), parseDateKey(g[g.length - 1])]
+    const name = (d) => d.toLocaleString('en-US', { month: 'short' })
+    const start = `${name(a) === month ? '' : `${name(a)}\u00A0`}${a.getDate()}`
+    month = name(b)
+    if (g.length === 1) return start
+    return name(a) === month ? `${start}–${b.getDate()}` : `${start} – ${month}\u00A0${b.getDate()}`
+  }).join(', ')
+}
+
+const weekdays = (groups) => groups.map(g => [...new Set([g[0], g[g.length - 1]])]
+  .map(d => parseDateKey(d).toLocaleString('en-US', { weekday: 'short' })).join('–')).join(', ')
+
 /**
  * Dates for a list under a month heading: "20–21, 24–25". A run that continues past the
  * month reads "23–Oct 5", and "1–5" in the next month's own list.
@@ -80,7 +96,7 @@ export function buildModel(state) {
       const key = [ev.category, label, ev.time || '', ev.regularDismissal ? 1 : 0, ev.section || '', ev.gradeRange || '', ev.color || ''].join('|')
       if (!byKey.has(key)) {
         const cat = catMap[ev.category]
-        byKey.set(key, { key, label, detail: detailText(ev, cat, label), color: ev.color || cat?.color || '#8a8d8f', dates: [] })
+        byKey.set(key, { key, label, category: ev.category, detail: detailText(ev, cat, label), color: ev.color || cat?.color || '#8a8d8f', dates: [] })
       }
       const entry = byKey.get(key)
       if (!entry.dates.includes(dk)) entry.dates.push(dk)
@@ -94,6 +110,8 @@ export function buildModel(state) {
     return {
       ...group[0], dates,
       when: shortDates(group.map(r => r.dates), prefix),
+      long: longDates(group.map(r => r.dates)),
+      weekday: weekdays(group.map(r => r.dates)).replaceAll('Sat', ashkenaz ? 'Shabbos' : 'Shabbat'),
       ids: dates.map(d => `${d}|${group[0].key}`),
     }
   }
@@ -135,6 +153,7 @@ export function buildModel(state) {
   const shown = (id) => (settings.sidebarBlocks || []).find(b => b.id === id)?.visible !== false
   return {
     months: monthModels, expected, warnings,
+    types: categories.map(c => ({ id: c.id, name: cleanText(c.name), color: c.color })),
     title: cleanText(settings.calendarTitle) || cleanText(schoolInfo.name) || 'School Calendar',
     school: cleanText(schoolInfo.name),
     years: `${months[0].year}–${lastM.year}`,
@@ -143,7 +162,7 @@ export function buildModel(state) {
     hours: shown('hours') ? schoolHours(schoolInfo) : { rows: [], footnote: '' },
     otherInfo: shown('otherInfo') ? cleanText(schoolInfo.otherInfo) : '',
     contact: shown('contact')
-      ? [schoolInfo.address, schoolInfo.phone && `Tel ${schoolInfo.phone}`, schoolInfo.fax && `Fax ${schoolInfo.fax}`, schoolInfo.email, schoolInfo.website].map(cleanText).filter(Boolean)
+      ? [schoolInfo.address, schoolInfo.phone && `Tel ${schoolInfo.phone}`.replace(/ /g, '\u00A0'), schoolInfo.fax && `Fax ${schoolInfo.fax}`.replace(/ /g, '\u00A0'), schoolInfo.email, schoolInfo.website].map(cleanText).filter(Boolean)
       : [],
     shabbat: settings.shabbatLabel || 'Shabbat',
     shadeShabbat: settings.shabbatHighlight !== false,

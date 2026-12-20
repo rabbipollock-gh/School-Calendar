@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { exportPDF } from '../utils/exportPDF.js'
-import { PAPERS, TEMPLATES, papersFor } from '../utils/pdf/templates.js'
+import { GROUPS, PAPERS, TEMPLATES, papersFor } from '../utils/pdf/templates.js'
+import { LOOKS } from '../utils/pdf/palettes.js'
 import { useCalendar } from '../context/CalendarContext.jsx'
 
 // Renders every page of a PDF data URI to canvases using pdf.js (CDN).
@@ -80,14 +81,15 @@ function PdfCanvasPreview({ dataUri }) {
 const THUMB_COLORS = { light: ['#e8ebf1', '#ffffff'], bright: ['#c8323c', '#ffffff'], dark: ['var(--color-accent)', '#141d30'] }
 const BRIGHT = ['#c8323c', '#23806f', '#b85c00', '#3a5a9b', '#6b3fa0', '#0f7c9a']
 
-function TemplateThumb({ template }) {
-  const { thumb, look, landscape } = template
+function TemplateThumb({ template, look }) {
+  const { thumb, landscape } = template
   const [bar, page] = THUMB_COLORS[look] || ['var(--color-primary)', '#ffffff']
   const [w, h] = landscape ? [66, 51] : [39, 51]
   const ink = look === 'dark' ? '#8fa0c0' : '#b4bac6'
+  const soft = look === 'dark' ? '#22304d' : '#f1f3f7'
   const month = (x, y, mw, mh, i = 0) => (
     <g key={`m${x}-${y}`}>
-      <rect x={x} y={y} width={mw} height={mh} fill={look === 'dark' ? '#22304d' : '#f1f3f7'} />
+      <rect x={x} y={y} width={mw} height={mh} fill={soft} />
       <rect x={x} y={y} width={mw} height={2.2} fill={look === 'bright' ? BRIGHT[i % 6] : bar} />
       <rect x={x + mw * 0.3} y={y + mh * 0.55} width={mw * 0.35} height={1.8} fill="#C0392B" />
     </g>
@@ -104,8 +106,24 @@ function TemplateThumb({ template }) {
     large: () => grid(1, 3, (c, r, i) => [month(2, 9 + r * 14, 16, 12.5, i), ...lines(21, 11 + r * 14, 15, 3, 3.4)]),
     list: () => [...lines(3, 11, 14, 12, 3.2), ...lines(21, 11, 14, 11, 3.2)],
     poster: () => grid(3, 4, (c, r, i) => month(2 + c * 12, 9 + r * 10.4, 11, 9.4, i)),
-    month: () => grid(5, 5, (c, r, i) => <rect key={i} x={2 + c * 7.1} y={10 + r * 8} width={6.5} height={7.4} fill={i === 12 || i === 13 ? '#C0392B' : '#f1f3f7'} />),
-    monthWide: () => grid(7, 5, (c, r, i) => <rect key={i} x={2 + c * 9} y={10 + r * 8} width={8.4} height={7.4} fill={i === 16 || i === 17 ? '#C0392B' : '#f1f3f7'} />),
+    planner: () => grid(1, 8, (c, r, i) => [
+      <rect key={`p${r}`} x={2} y={9 + r * 5.1} width={9} height={4.4} fill={look === 'bright' ? BRIGHT[i % 6] : bar} />,
+      <rect key={`q${r}`} x={12} y={9 + r * 5.1} width={52} height={1.8} fill={soft} />,
+      <rect key={`r${r}`} x={16 + ((r * 13) % 38)} y={9 + r * 5.1} width={6} height={1.8} fill="#C0392B" />,
+      ...lines(12, 12 + r * 5.1, 34, 1),
+    ]),
+    card: () => [...grid(3, 4, (c, r, i) => month(2 + c * 7, 9 + r * 10.4, 6.2, 9.4, i)), <rect key="fold" x={23.6} y={7.3} width={0.5} height={44} fill={ink} />, ...lines(25.5, 11, 11.5, 13, 3)],
+    brochure: () => [...grid(2, 5, (c, r, i) => month(2 + c * 9.4, 9 + r * 8.2, 8.4, 7, i)), ...lines(25, 13, 15, 5, 3), <rect key="cover" x={44} y={0} width={22} height={51} fill={look === 'light' ? '#e8ebf1' : look === 'dark' ? '#22304d' : 'var(--color-primary)'} />, <circle key="seal" cx={55} cy={18} r={5} fill="var(--color-accent)" />, ...lines(49, 28, 12, 2, 3)],
+    type: () => ['#C0392B', '#D68910', '#1A7ABF', '#7D3C98'].flatMap((c, i) => {
+      const [x, y] = [2 + (i % 2) * 18, 10 + Math.floor(i / 2) * 20]
+      return [<rect key={c} x={x} y={y} width={16.5} height={3} fill={c} />, ...lines(x + 1, y + 5, 14, 5, 2.6)]
+    }),
+    tiles: () => grid(4, 5, (c, r, i) => [
+      <rect key={`t${i}`} x={2 + c * 9} y={9 + r * 8.2} width={8} height={7.4} fill={soft} />,
+      <rect key={`u${i}`} x={2 + c * 9} y={9 + r * 8.2} width={8} height={2.8} fill={['#C0392B', '#1A7ABF', '#D68910', '#7D3C98', '#C0392B'][(i * 3) % 5]} />,
+    ]),
+    month: () => grid(5, 5, (c, r, i) => <rect key={i} x={2 + c * 7.1} y={10 + r * 8} width={6.5} height={7.4} fill={i === 12 || i === 13 ? '#C0392B' : soft} />),
+    monthWide: () => grid(7, 5, (c, r, i) => <rect key={i} x={2 + c * 9} y={10 + r * 8} width={8.4} height={7.4} fill={i === 16 || i === 17 ? '#C0392B' : soft} />),
   }
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="h-14 w-auto shrink-0 rounded-sm shadow ring-1 ring-black/10" aria-hidden="true">
@@ -139,10 +157,6 @@ function FitCheck({ report }) {
   )
 }
 
-const GROUPS = [
-  ['Whole year', t => !t.monthly],
-  ['One month per page', t => t.monthly],
-]
 const pill = (active) => `px-3 py-1.5 rounded-lg text-xs font-semibold transition ${active
   ? 'text-white' : 'text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600'}`
 const pillStyle = (active) => (active ? { backgroundColor: 'var(--color-primary)' } : undefined)
@@ -151,6 +165,7 @@ export default function PDFPreviewModal({ onClose }) {
   const { state, academicMonths } = useCalendar()
   const [styleId, setStyleId] = useState('classic')
   const [paper, setPaper] = useState('letter')
+  const [look, setLook] = useState('theme')
   const [month, setMonth] = useState(null)          // null = every month
   const [done, setDone] = useState(null)            // { state, request, dataUri, report } or { state, request, error }
   const [downloading, setDownloading] = useState(false)
@@ -162,14 +177,14 @@ export default function PDFPreviewModal({ onClose }) {
   const monthIndex = template.monthly ? month : null
 
   // The preview always follows the calendar, the template and the paper
-  const request = [styleId, size, monthIndex, attempt].join()
+  const request = [styleId, look, size, monthIndex, attempt].join()
   useEffect(() => {
     let cancelled = false
-    exportPDF(state, { preview: true, pdfStyle: styleId, paper: size, monthIndex })
+    exportPDF(state, { preview: true, pdfStyle: styleId, look, paper: size, monthIndex })
       .then(r => { if (!cancelled) setDone({ state, request, ...r }) })
       .catch(err => { if (!cancelled) setDone({ state, request, error: err.message || 'The preview could not be made' }) })
     return () => { cancelled = true }
-  }, [state, styleId, size, monthIndex, request])
+  }, [state, styleId, look, size, monthIndex, request])
   const current = done?.request === request && done.state === state ? done : null
   const error = current?.error
   const result = current?.dataUri ? current : null
@@ -177,7 +192,7 @@ export default function PDFPreviewModal({ onClose }) {
   const handleDownload = async () => {
     setDownloading(true)
     try {
-      await exportPDF(state, { pdfStyle: styleId, paper: size, monthIndex })
+      await exportPDF(state, { pdfStyle: styleId, look, paper: size, monthIndex })
     } catch (err) {
       alert('The PDF could not be saved: ' + err.message)
     }
@@ -203,11 +218,11 @@ export default function PDFPreviewModal({ onClose }) {
 
       <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
         <div className="md:w-80 max-h-[38vh] md:max-h-none shrink-0 bg-white dark:bg-gray-800 border-b md:border-b-0 md:border-r border-gray-200 dark:border-gray-700 overflow-y-auto p-3">
-          {GROUPS.map(([title, match]) => (
-            <section key={title} className="mb-4">
+          {GROUPS.map(([id, title]) => (
+            <section key={id} className="mb-4">
               <h3 className="text-sm font-bold text-gray-800 dark:text-gray-100 px-1 mb-2">{title}</h3>
               <div className="space-y-1.5">
-                {TEMPLATES.filter(match).map(t => (
+                {TEMPLATES.filter(t => t.group === id).map(t => (
                   <button
                     key={t.id}
                     onClick={() => setStyleId(t.id)}
@@ -216,7 +231,7 @@ export default function PDFPreviewModal({ onClose }) {
                       ? 'border-blue-500 bg-blue-50 dark:bg-blue-950'
                       : 'border-transparent hover:bg-gray-100 dark:hover:bg-gray-700'}`}
                   >
-                    <span className="w-[74px] flex justify-center shrink-0"><TemplateThumb template={t} /></span>
+                    <span className="w-[74px] flex justify-center shrink-0"><TemplateThumb template={t} look={look} /></span>
                     <span className="min-w-0">
                       <span className="text-sm font-semibold text-gray-900 dark:text-gray-50">{t.name}</span>
                       {t.isNew && <span className="ml-1.5 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900">New</span>}
@@ -227,7 +242,7 @@ export default function PDFPreviewModal({ onClose }) {
               </div>
             </section>
           ))}
-          <p className="text-xs text-gray-600 dark:text-gray-300 px-1">Colors, logo and school hours come from Settings.</p>
+          <p className="text-xs text-gray-600 dark:text-gray-300 px-1">The school colors, logo and school hours come from Settings.</p>
         </div>
 
         <div className="flex-1 flex flex-col overflow-hidden min-h-0">
@@ -236,6 +251,12 @@ export default function PDFPreviewModal({ onClose }) {
               <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">Paper</span>
               {papers.map(p => (
                 <button key={p} onClick={() => setPaper(p)} aria-pressed={size === p} className={pill(size === p)} style={pillStyle(size === p)}>{PAPERS[p].name}</button>
+              ))}
+            </div>
+            <div className="flex items-center flex-wrap gap-1.5" role="group" aria-label="Color style">
+              <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">Colors</span>
+              {LOOKS.map(l => (
+                <button key={l.id} onClick={() => setLook(l.id)} aria-pressed={look === l.id} className={pill(look === l.id)} style={pillStyle(look === l.id)}>{l.name}</button>
               ))}
             </div>
             {template.monthly && (

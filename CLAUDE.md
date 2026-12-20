@@ -39,9 +39,10 @@ Context exposes:
 - Categories: `{ id, name, color, icon, visible, deletable }`
 
 ### PDF Export (`src/utils/exportPDF.js` + `src/utils/pdf/`)
-12 templates (9 whole-year, 2 one-month-per-page, 1 wall poster) share one layout system.
+14 templates in three groups (whole year, to send home, for the wall) share one layout system,
+and each works in four color styles (`LOOKS` in `pdf/palettes.js`).
 Each template measures the real calendar and picks the largest type that fits; a calendar
-that is too full gets extra pages. Letter and 11×17 are supported; the wall poster is 24×36.
+that is too full gets extra pages. Letter and 11×17 are supported; the fridge card also has a half page, the wall poster is 24×36.
 To add a template, add an entry to `TEMPLATES` in `pdf/templates.js`; the picker and tests pick it up.
 
 ### Themes
@@ -90,7 +91,9 @@ src/
     pdf/sheet.js             — measured drawing: fits text, records every line, report() proves the result
     pdf/model.js             — calendar state → months, merged events, school info
     pdf/parts.js             — header, month grid, event list, bars, footer
-    pdf/templates.js         — TEMPLATES catalogue, paper sizes and the layouts
+    pdf/flow.js              — shared pieces: page frame, flowing event lists, small months
+    pdf/templates.js         — TEMPLATES catalogue, paper sizes, year and wall layouts
+    pdf/handouts.js          — send-home layouts: fridge card, brochure, tiles, by type, year planner
     pdf/palettes.js, build.js — looks; builds one PDF + report
     exportPPTX.js            — PowerPoint export
     exportICS.js             — iCalendar export

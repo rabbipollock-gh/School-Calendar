@@ -1,5 +1,12 @@
 import { mix, readable, textOn } from './sheet.js'
 
+export const LOOKS = [
+  { id: 'theme', name: 'School colors' },
+  { id: 'light', name: 'Light, saves ink' },
+  { id: 'bright', name: 'Bright' },
+  { id: 'dark', name: 'Dark' },
+]
+
 // Colours for each look. `month(i)` is the title bar of the i-th month.
 export function getPalette(id, theme) {
   const { primary, accent } = theme
@@ -31,7 +38,7 @@ export function getPalette(id, theme) {
   }
   if (id === 'bright') {
     const colors = ['#c8323c', '#23806f', '#b85c00', '#3a5a9b', '#6b3fa0', '#0f7c9a', '#a8326e', '#4d7c22', '#9a4b1f', '#2f6db5', '#7a3b8f', '#8a6500']
-    return { ...base, month: (i) => ({ bg: colors[i % colors.length], text: '#ffffff', sub: '#ffffff' }), dowBg: '#f4f4f6', dow: '#3c3f46', shabbat: '#ececf0', cardBorder: '#c9ccd3' }
+    return { ...base, monthInk: (i) => colors[i % colors.length], month: (i) => ({ bg: colors[i % colors.length], text: '#ffffff', sub: '#ffffff' }), dowBg: '#f4f4f6', dow: '#3c3f46', shabbat: '#ececf0', cardBorder: '#c9ccd3' }
   }
   return base
 }

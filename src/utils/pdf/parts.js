@@ -25,15 +25,20 @@ const PAD = 1.3
 const entryGap = (size) => size * PT * 0.3
 
 /** Measure a list. Dates share one column, so names line up. Long dates wrap if that saves space. */
-export function layoutList(sheet, entries, w, size, pal) {
+export function layoutList(sheet, entries, w, size, pal, { weekdays } = {}) {
+  const list = weekdays ? entries.map(e => ({ ...e, after: e.weekday })) : entries
+  return bestList(sheet, list, w, size, pal)
+}
+
+function bestList(sheet, entries, w, size, pal) {
   const oneLine = listWith(sheet, entries, w, size, pal, w * 0.4)
-  const widest = Math.max(0, ...entries.flatMap(e => e.when.split(/[ \u200B]/)).map(t => sheet.width(t.replace(/\u00A0/g, ' '), 'bold', size)))
+  const widest = Math.max(0, ...entries.flatMap(e => `${e.when} ${e.after || ''}`.split(/[ \u200B]/)).map(t => sheet.width(t.replace(/\u00A0/g, ' '), 'bold', size)))
   const wrapped = listWith(sheet, entries, w, size, pal, widest + 0.1)
   return oneLine.ok && oneLine.h <= wrapped.h ? oneLine : wrapped
 }
 
 function listWith(sheet, entries, w, size, pal, dateMax) {
-  const dates = entries.map(e => sheet.paragraph(e.when, dateMax, size, 'bold'))
+  const dates = entries.map(e => sheet.paragraph([{ text: e.when, font: 'bold', color: pal.heading }, { text: e.after, color: pal.detail }], dateMax, size))
   const dateW = Math.max(0, ...dates.map(d => d.w))
   const nameW = w - CHIP - PAD - dateW - size * PT * 0.55
   let y = 0
@@ -73,14 +78,19 @@ export function drawMonthHead(sheet, m, i, x, y, w, pal, titleSize, { labels = D
   const th = titleSize * PT * 1.75
   sheet.rect(x, y, w, th, tone.bg)
   const pad = 1.8
-  // Month name first; the Hebrew months take whatever is left
-  const roomFor = (k) => w - pad * 2 - 2 - sheet.width(k.hebrew, 'body', Math.max(6.5, titleSize * 0.68))
-  // If any month is too narrow for its year, all of them leave it out; the page header shows it
-  const withYear = sheet.months.every(k => sheet.width(`${k.name} ${k.year}`, 'title', titleSize) <= roomFor(k))
-  const name = sheet.fit(withYear ? `${m.name} ${m.year}` : m.name, roomFor(m), th, { font: 'title', max: titleSize, min: 7.5, maxLines: 1 })
+  // Every month uses the same heading size, so November is not smaller than May.
+  // The year is left out when it does not fit; the page header shows it.
+  const fits = (size, text, hebrew) => sheet.months.every(k => sheet.width(text(k), 'title', size)
+    + (hebrew ? 2 + sheet.width(k.hebrew, 'body', Math.max(6.5, size * 0.68)) : 0) <= w - pad * 2)
+  const full = (k) => `${k.name} ${k.year}`
+  const short = (k) => k.name
+  let size = titleSize
+  while (size > 7.25 && !fits(size, short, true)) size -= 0.25
+  const hebrew = fits(size, short, true)
+  const name = sheet.paragraph((hebrew && fits(size, full, true) ? full : short)(m), w - pad * 2, size, 'title')
   sheet.draw(name, x + pad, y + (th - name.h) / 2, { color: tone.text })
   const rest = w - name.w - pad * 2 - 1.5
-  sheet.textIn(m.hebrew, x + w - pad - rest, y, rest, th, { max: titleSize * 0.8, min: 6.5, maxLines: 1, align: 'right', color: tone.sub })
+  if (hebrew) sheet.textIn(m.hebrew, x + w - pad - rest, y, rest, th, { max: Math.max(6.5, size * 0.8), min: 6.5, maxLines: 1, align: 'right', color: tone.sub })
   const dh = dowSize * PT * 1.55
   if (pal.dowBg) sheet.rect(x, y + th, w, dh, pal.dowBg)
   const cw = w / 7
@@ -91,16 +101,17 @@ export function drawMonthHead(sheet, m, i, x, y, w, pal, titleSize, { labels = D
 const tint = (color) => mix(color, '#ffffff', 0.68)
 
 /** Grid of day numbers with event colours filling the day. */
-export function drawDays(sheet, m, x, y, w, cellH, pal, model, maxNumber = 16) {
-  const cw = w / 7
+export function drawDays(sheet, m, x, y, w, cellH, pal, model, maxNumber = 16, across = 7) {
+  const cw = w / across
+  const weeks = Math.ceil((m.offset + m.days.length) / across)
   // One number size for the whole month: 28 is the widest
   let size = maxNumber
   while (size > 7 && (sheet.width('28', 'bold', size) > cw * 0.57 || size * PT * 1.25 > cellH)) size -= 0.25
-  for (let r = 0; r <= m.weeks; r++) sheet.line(x, y + r * cellH, x + w, y + r * cellH, pal.grid, 0.15)
+  for (let r = 0; r <= weeks; r++) sheet.line(x, y + r * cellH, x + w, y + r * cellH, pal.grid, 0.15)
   for (const d of m.days) {
     const pos = m.offset + d.day - 1
-    const cx = x + (pos % 7) * cw
-    const cy = y + Math.floor(pos / 7) * cellH
+    const cx = x + (pos % across) * cw
+    const cy = y + Math.floor(pos / across) * cellH
     const colors = [...new Set(d.entries.map(e => e.color))]
     if (d.dow === 6 && model.shadeShabbat) sheet.rect(cx, cy, cw, cellH, pal.shabbat)
     const bg = (c) => (pal.dayStyle === 'tint' ? tint(c) : c)
@@ -112,7 +123,7 @@ export function drawDays(sheet, m, x, y, w, cellH, pal, model, maxNumber = 16) {
       sheet.crescent(cx + cw - r * 1.25 - 0.3, cy + r * 1.3 + 0.3, r, colors.length ? textOn(under) : pal.moon, under)
     }
   }
-  return y + m.weeks * cellH
+  return y + weeks * cellH
 }
 
 // ── Multi-day bars inside day cells (monthly pages and wall poster) ───────
@@ -146,7 +157,7 @@ const lanesNeed = (sheet, lanes, cw, size) => lanes.reduce((sum, lane) => sum + 
 })), 0)
 export const barsNeed = (sheet, m, cw, size) => Math.max(0, ...weekBars(m).map(l => lanesNeed(sheet, l, cw, size)))
 
-export function drawBarMonth(sheet, m, x, y, w, cellH, pal, model, { size, numberSize, notes }) {
+export function drawBarMonth(sheet, m, x, y, w, cellH, pal, model, { size, numberSize, notes, minis }) {
   const cw = w / 7
   const numH = numberSize * PT * 1.35
   for (const d of m.days) {
@@ -164,6 +175,7 @@ export function drawBarMonth(sheet, m, x, y, w, cellH, pal, model, { size, numbe
       sheet.crescent(cx + cw - r * 1.8, cy + numH * 0.55, r, pal.moon, d.dow === 6 && model.shadeShabbat ? pal.shabbat : pal.card)
     }
   }
+  if (minis) drawMinis(sheet, m, x, y, cw, cellH, pal)
   weekBars(m).forEach((lanes, wk) => {
     let by = y + wk * cellH + numH + 0.8
     // A crowded week may use smaller type than the rest
@@ -182,6 +194,28 @@ export function drawBarMonth(sheet, m, x, y, w, cellH, pal, model, { size, numbe
       by += h + 0.6
     }
     if (by > y + (wk + 1) * cellH + 0.7) sheet.problem(`${m.name} has more events in one week than fit`)
+  })
+}
+
+/** Last month and next month, small, in two empty squares before or after the month. */
+function drawMinis(sheet, m, x, y, cw, cellH, pal) {
+  const tail = m.weeks * 7 - m.offset - m.days.length
+  const at = m.offset >= 2 ? [0, 0] : tail >= 2 ? [m.weeks - 1, 5] : null
+  if (!at) return
+  const size = Math.min(10, cw * 0.24, (cellH - 1.5) / 7.45 / lineHeight(1))
+  if (size < 6.5) return
+  const lh = lineHeight(size) + 0.02
+  ;[-1, 1].forEach((step, i) => {
+    const first = new Date(m.year, m.month + step, 1)
+    const count = new Date(m.year, m.month + step + 1, 0).getDate()
+    const cx = x + (at[1] + i) * cw + 1.2
+    const w = cw - 2.4
+    const top = y + at[0] * cellH + (cellH - lh * 7.4) / 2
+    sheet.textIn(first.toLocaleString('en-US', { month: 'long' }), cx, top, w, lh * 1.3, { font: 'bold', max: size + 0.5, min: 6.5, maxLines: 1, align: 'center', color: pal.heading })
+    for (let d = 1; d <= count; d++) {
+      const pos = first.getDay() + d - 1
+      sheet.textIn(String(d), cx + (pos % 7) * (w / 7), top + lh * (1.4 + Math.floor(pos / 7)), w / 7, lh, { max: size, min: 6.5, maxLines: 1, align: 'center', color: pal.detail })
+    }
   })
 }
 
@@ -243,8 +277,7 @@ export function layoutFooter(sheet, model, w, u, { extra, moon = true } = {}) {
   return { key, line, keyH, h: keyH + (line ? line.h : 0) }
 }
 
-export function drawFooter(sheet, f, pal, w = sheet.W - sheet.margin * 2) {
-  const x = sheet.margin
+export function drawFooter(sheet, f, pal, w = sheet.W - sheet.margin * 2, x = sheet.margin) {
   const y = sheet.H - sheet.margin + 0.8 - f.h
   f.key?.lines.forEach((line, r) => {
     const lastItem = line[line.length - 1]

@@ -35,12 +35,13 @@ export function cropLogo(src, shape = 'circle') {
 
 /**
  * Preview returns { dataUri, report }; download saves the file and returns { report }.
+ * @param look color style: 'theme', 'light', 'bright' or 'dark'
  * @param monthIndex month to print for the monthly styles; null = all
  */
-export async function exportPDF(state, { preview = false, pdfStyle = 'classic', paper, monthIndex = null } = {}) {
+export async function exportPDF(state, { preview = false, pdfStyle = 'classic', look, paper, monthIndex = null } = {}) {
   const { schoolInfo = {}, settings = {} } = state
   const logo = schoolInfo.logo ? await cropLogo(schoolInfo.logo, settings.logoShape) : null
-  const { doc, report } = await buildPDF(state, { templateId: pdfStyle, paper, monthIndex, logo, loadFonts: loadMontserrat })
+  const { doc, report } = await buildPDF(state, { templateId: pdfStyle, look, paper, monthIndex, logo, loadFonts: loadMontserrat })
   if (preview) return { dataUri: doc.output('datauristring'), report }
   recordExport('PDF', pdfStyle)
   const name = (schoolInfo.name || 'School').trim().replace(/[^\p{L}\p{N}]+/gu, '-')

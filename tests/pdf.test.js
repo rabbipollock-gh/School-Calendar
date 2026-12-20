@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { buildPDF } from '../src/utils/pdf/build.js'
+import { LOOKS } from '../src/utils/pdf/palettes.js'
 import { TEMPLATES, papersFor } from '../src/utils/pdf/templates.js'
 import { THEME_MAP } from '../src/utils/themeUtils.js'
 import { contrast, textOn } from '../src/utils/pdf/sheet.js'
@@ -53,6 +54,17 @@ const everyTemplate = async (state, name) => {
 }
 
 test('every template fits an ordinary calendar, on every paper size', () => everyTemplate(school('2026-2027', 4), 'ordinary'))
+test('every template fits in every color style', async () => {
+  for (const { id: look } of LOOKS) for (const t of TEMPLATES) await check(school('2026-2027', 4), { templateId: t.id, look }, `${t.id} in ${look}`)
+})
+test('days off are listed together, whatever type they were entered as', async () => {
+  const s = school('2026-2027', 0)
+  s.events = { '2026-11-16': [{ id: 'a', label: 'Staff In-Service (No School)', category: 'staff' }] }
+  const { doc } = await buildPDF(s, { templateId: 'by-type' })
+  const count = (words) => doc.internal.pages.flat().join('\n').split(`(${words}) Tj`).length - 1
+  assert.equal(count('No School'), 2)             // colour key and heading
+  assert.equal(count('Staff / In-Service'), 1)    // colour key only
+})
 test('a nearly empty calendar works', () => everyTemplate(school('2027-2028', 0), 'empty'))
 test('a very busy calendar adds pages instead of dropping events', () => everyTemplate(school('2026-2027', 14), 'busy'))
 test('every school year from 2026 to 2036 fits', async () => {

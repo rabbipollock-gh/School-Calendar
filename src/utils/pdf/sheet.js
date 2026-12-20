@@ -85,7 +85,7 @@ export class Sheet {
     for (const run of list) {
       const f = run.font || font
       const space = this.width(' ', f, size)
-      const words = cleanText(run.text.replace(/\u200B/g, ' \u00A6')).split(/ +/).filter(Boolean)
+      const words = cleanText(run.text.replace(/\u200B/g, ' \u00A6').replace(/(\d) ([ap]m)\b/gi, '$1\u00A0$2')).split(/ +/).filter(Boolean)
       for (const raw of words) {
         const glued = raw[0] === '\u00A6'
         const word = raw.replace('\u00A6', '').replace(/\u00A0/g, ' ')
