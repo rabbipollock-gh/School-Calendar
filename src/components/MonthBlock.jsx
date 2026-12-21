@@ -9,7 +9,7 @@ import { countSchoolDays } from '../utils/schoolDays.js'
 import { getHebrewMonthLabel } from '../data/hebrewMonthNames.js'
 
 /** One month in the year view. */
-export default function MonthBlock({ year, month, onOpenModal, onOpenMonth, highlightDate }) {
+export default function MonthBlock({ year, month, onOpenModal, onOpenMonth, highlightDates }) {
   const { state, dispatch, readOnly } = useCalendar()
   const { settings, events } = state
   const shabbat = settings.shabbatLabel || 'Shabbat'
@@ -53,7 +53,7 @@ export default function MonthBlock({ year, month, onOpenModal, onOpenMonth, high
           <div key={d} className="text-center text-[11px] font-semibold text-gray-600 dark:text-gray-300 pb-1">{d}</div>
         ))}
         {Array.from({ length: days[0].getDay() }, (_, i) => <div key={`b${i}`} />)}
-        {days.map(d => <DayCell key={d.getDate()} date={d} onOpenModal={onOpenModal} highlighted={highlightDate === formatDateKey(d)} />)}
+        {days.map(d => <DayCell key={d.getDate()} date={d} onOpenModal={onOpenModal} highlighted={!!highlightDates?.includes(formatDateKey(d))} />)}
       </div>
 
       {settings.eventsPanel !== 'bottom' && (

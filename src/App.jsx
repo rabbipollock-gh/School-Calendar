@@ -55,7 +55,7 @@ export default function App() {
   const [calendarManagerOpen, setCalendarManagerOpen] = useState(false)
   const [onboardingPreviewOpen, setOnboardingPreviewOpen] = useState(false)
   const [yearPlanOpen, setYearPlanOpen] = useState(false)
-  const [highlightDate, setHighlightDate] = useState(null)
+  const [highlightDates, setHighlightDates] = useState(null)
   const [view, setView] = useState(savedView)
   const [monthPick, setMonthPick] = useState(null)   // { months, index }: forgotten when the year changes
   const monthIndex = monthPick?.months === academicMonths ? monthPick.index : startingMonth(academicMonths)
@@ -93,9 +93,16 @@ export default function App() {
     setSearchOpen(false)
     const index = academicMonths.findIndex(m => dateKey?.startsWith(`${m.year}-${String(m.month + 1).padStart(2, '0')}`))
     if (index >= 0) setMonthIndex(index)
-    setHighlightDate(dateKey)
-    setTimeout(() => setHighlightDate(null), 2000)
+    setHighlightDates([dateKey])
+    setTimeout(() => setHighlightDates(null), 2000)
     if (dateKey) setTimeout(() => setModalDate(dateKey), 300)
+  }, [academicMonths, setMonthIndex])
+
+  // Suggested dates: show where they fall, and keep them marked while deciding
+  const showDates = useCallback((dates) => {
+    const index = academicMonths.findIndex(m => dates[0]?.startsWith(`${m.year}-${String(m.month + 1).padStart(2, '0')}`))
+    if (index >= 0) setMonthIndex(index)
+    setHighlightDates(dates)
   }, [academicMonths, setMonthIndex])
 
   // Count conflicts (excluding acknowledged ones)
@@ -151,7 +158,7 @@ export default function App() {
             onChangeMonth={setMonthIndex}
             onOpenMonth={(i) => { setMonthIndex(i); changeView('month') }}
             onOpenModal={handleOpenModal}
-            highlightDate={highlightDate}
+            highlightDates={highlightDates}
           />
 
           {/* Phone: the main actions, within reach of a thumb */}
@@ -170,13 +177,17 @@ export default function App() {
           </nav>
         </main>
 
-        {/* Sidebar */}
-        <Sidebar
-          onOpenCategories={() => setCategoriesOpen(true)}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onOpenHolidays={() => setHolidaysOpen(true)}
-          onOpenYearPlan={() => setYearPlanOpen(true)}
-        />
+        {/* Suggested dates sit beside the calendar, in place of the sidebar */}
+        {yearPlanOpen ? (
+          <YearPlanModal onClose={() => { setYearPlanOpen(false); setHighlightDates(null) }} onShowDates={showDates} />
+        ) : (
+          <Sidebar
+            onOpenCategories={() => setCategoriesOpen(true)}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenHolidays={() => setHolidaysOpen(true)}
+            onOpenYearPlan={() => setYearPlanOpen(true)}
+          />
+        )}
       </div>
 
       {/* ── Modals & Panels ── */}
@@ -240,10 +251,6 @@ export default function App() {
 
       {diagnosticsOpen && (
         <DiagnosticsModal onClose={() => setDiagnosticsOpen(false)} />
-      )}
-
-      {yearPlanOpen && (
-        <YearPlanModal onClose={() => setYearPlanOpen(false)} />
       )}
 
       {calendarManagerOpen && (

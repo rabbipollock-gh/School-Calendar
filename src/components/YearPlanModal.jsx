@@ -5,20 +5,24 @@ import { loadPlanSource } from '../utils/nextYear.js'
 import { planNextYear, rescheduleDates } from '../utils/planNextYear.js'
 import { countSchoolDays } from '../utils/schoolDays.js'
 import { parseDateKey } from '../utils/dateUtils.js'
+import Icon from './Icon.jsx'
 
 const fmt = (dk) => parseDateKey(dk).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const span = (dates) => (dates.length > 1 ? `${fmt(dates[0])} – ${fmt(dates.at(-1))}` : fmt(dates[0]))
 const inputCls = 'border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 dark:[color-scheme:dark]'
 
 /** Reviews events suggested from last year's calendar. Choices are kept in
- *  settings.yearPlan, so the review can be finished later or on another computer. */
-export default function YearPlanModal({ onClose }) {
+ *  settings.yearPlan, so the review can be finished later or on another computer.
+ *  It sits beside the calendar (a sheet on phones) and can shrink to a small button. */
+export default function YearPlanModal({ onClose, onShowDates }) {
   const { state, dispatch, readOnly } = useCalendar()
   const { session } = useAuth()
   const { settings, categories, events } = state
   const userId = session?.user?.id ?? null
   const [source, setSource] = useState(undefined) // undefined = loading, null = none, 'error'
   const [editingId, setEditingId] = useState(null)
+  const [small, setSmall] = useState(false)
+  const [shownId, setShownId] = useState(null)
 
   useEffect(() => {
     let live = true
@@ -87,21 +91,45 @@ export default function YearPlanModal({ onClose }) {
       onSkip={() => { setEditingId(null); choose(item.id, { status: 'skip' }) }}
       onEdit={() => setEditingId(editingId === item.id ? null : item.id)}
       onSaveEdit={(change) => { choose(item.id, { ...change, status: 'accept' }); setEditingId(null) }}
+      shown={shownId === item.id}
+      onShow={() => {
+        setShownId(item.id)
+        onShowDates(item.dates)
+        if (window.matchMedia('(max-width: 767px)').matches) setSmall(true) // a phone has no room for both
+      }}
     />
   )
 
+  const title = `Plan ${settings.academicYear.replace('-', '–')}`
+
+  if (small) return (
+    <button
+      onClick={() => setSmall(false)}
+      className="no-print fixed z-40 right-4 bottom-20 md:bottom-6 flex items-center gap-2 pl-4 pr-3 py-3 rounded-full bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold shadow-xl"
+    >
+      {title}{undecided.length > 0 && <span className="font-normal">· {undecided.length} to check</span>}
+      <Icon name="right" className="-rotate-90" />
+    </button>
+  )
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="year-plan-title">
-      <div className="fixed inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative w-full max-w-2xl max-h-[92vh] flex flex-col bg-white dark:bg-gray-900 rounded-2xl shadow-2xl overflow-hidden text-gray-900 dark:text-gray-100">
-        <div className="px-5 py-4 border-b border-gray-200 dark:border-gray-700 flex items-start justify-between gap-4 shrink-0">
+    <aside
+      aria-labelledby="year-plan-title"
+      className="no-print fixed z-40 inset-x-0 bottom-0 h-[78vh] rounded-t-2xl shadow-2xl border-t md:static md:z-auto md:h-auto md:w-[22rem] lg:w-[28rem] md:shrink-0 md:rounded-none md:shadow-none md:border-t-0 md:border-l border-gray-200 dark:border-gray-700 flex flex-col bg-white dark:bg-gray-900 overflow-hidden text-gray-900 dark:text-gray-100"
+    >
+        <div className="px-5 py-4 border-b border-gray-200 dark:border-gray-700 flex items-start justify-between gap-3 shrink-0">
           <div>
-            <h2 id="year-plan-title" className="font-bold text-lg">Plan {settings.academicYear.replace('-', '–')}</h2>
+            <h2 id="year-plan-title" className="font-bold text-lg">{title}</h2>
             <p className="text-sm text-gray-600 dark:text-gray-300">
-              {plan ? 'Suggested from last year’s calendar. Nothing is added until you press the button below.' : 'Suggested from last year’s calendar.'}
+              {plan ? 'Suggested from last year’s calendar. Nothing is added until you press the button below. Click a date to see it on the calendar.' : 'Suggested from last year’s calendar.'}
             </p>
           </div>
-          <button onClick={onClose} aria-label="Close" className="text-2xl leading-none text-gray-500 hover:text-gray-900 dark:hover:text-white">×</button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button onClick={() => setSmall(true)} title="Make this small to see the calendar" className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800">
+              <Icon name="down" />Shrink
+            </button>
+            <button onClick={onClose} aria-label="Close" className="px-2 text-2xl leading-none text-gray-500 hover:text-gray-900 dark:hover:text-white">×</button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
@@ -158,19 +186,18 @@ export default function YearPlanModal({ onClose }) {
             </button>
           </div>
         )}
-      </div>
-    </div>
+    </aside>
   )
 }
 
-function PlanRow({ item, color, editing, onAccept, onSkip, onEdit, onSaveEdit }) {
+function PlanRow({ item, color, editing, onAccept, onSkip, onEdit, onSaveEdit, shown, onShow }) {
   const skipped = item.status === 'skip'
   const btn = (active) => `px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${active
     ? 'bg-blue-700 border-blue-700 text-white'
     : 'border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800'}`
 
   return (
-    <li className="py-3">
+    <li className={`py-3 ${shown ? 'bg-blue-50 dark:bg-blue-950/40 -mx-2 px-2 rounded-lg' : ''}`}>
       <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4">
         <div className={`flex-1 min-w-0 ${skipped ? 'opacity-50' : ''}`}>
           <p className="text-sm font-semibold flex items-baseline gap-2">
@@ -178,7 +205,7 @@ function PlanRow({ item, color, editing, onAccept, onSkip, onEdit, onSaveEdit })
             <span className={skipped ? 'line-through' : ''}>{item.event.label}</span>
           </p>
           <p className="text-sm ml-[18px]">
-            <strong>{span(item.dates)}</strong>
+            <button onClick={onShow} title="See it on the calendar" className="font-bold text-blue-800 dark:text-blue-300 underline decoration-dotted underline-offset-2 hover:decoration-solid">{span(item.dates)}</button>
             <span className="text-gray-600 dark:text-gray-400"> · was {span(item.fromDates)}</span>
           </p>
           <p className="text-xs ml-[18px] mt-0.5 text-gray-600 dark:text-gray-400">{item.reason}</p>

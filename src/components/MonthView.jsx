@@ -13,7 +13,7 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 const navButton = 'no-print h-10 w-10 flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-35 disabled:hover:bg-white transition'
 
 /** One large month, with the name of every event written inside its days. */
-export default function MonthView({ index, onChangeIndex, onOpenModal, highlightDate }) {
+export default function MonthView({ index, onChangeIndex, onOpenModal, highlightDates }) {
   const { state, academicMonths, schoolDayMap } = useCalendar()
   const { events, categories, settings } = state
   const { year, month } = academicMonths[index]
@@ -73,7 +73,6 @@ export default function MonthView({ index, onChangeIndex, onOpenModal, highlight
 
         {weeks.map(({ days, lanes }, w) => {
           const infos = days.map(d => d && dayInfo(formatDateKey(d), settings))
-          const crowded = infos.some(i => i?.roshChodesh && i.holiday)   // three lines beside the date
           return (
           <div
             key={w}
@@ -89,26 +88,27 @@ export default function MonthView({ index, onChangeIndex, onOpenModal, highlight
               const names = lanes.flat().filter(b => b.c0 <= c && b.c1 >= c).map(b => b.label)
               const special = [info.roshChodesh, info.holiday?.name].filter(Boolean)
               return (
+                <React.Fragment key={c}>
                 <button
-                  key={c} style={span} data-date={dk} onClick={() => onOpenModal(dk)}
+                  style={span} data-date={dk} onClick={() => onOpenModal(dk)}
                   aria-label={[date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }), ...names, ...special].join(', ')}
-                  className={`flex flex-col text-left p-1 md:p-1.5 ${c < 6 ? 'border-r border-gray-100 dark:border-gray-700' : ''} hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors ${shade} ${highlightDate === dk ? 'highlighted' : ''}`}
+                  className={`min-w-0 overflow-hidden flex flex-col text-left p-1 md:p-1.5 ${c < 6 ? 'border-r border-gray-100 dark:border-gray-700' : ''} hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors ${shade} ${highlightDates?.includes(dk) ? 'highlighted' : ''}`}
                 >
-                  <span className="w-full min-h-[26px] flex items-start justify-between gap-1">
+                  {schoolDayMap?.[dk] && <span className="hidden md:block mt-auto pt-1 text-[11px] text-gray-600 dark:text-gray-400">Day {schoolDayMap[dk]}</span>}
+                </button>
+                {/* The date sits in the first row, which grows to fit it, so the bars always start beneath */}
+                <span aria-hidden="true" style={{ gridColumn: c + 1, gridRow: 1 }} className="relative min-w-0 min-h-[30px] p-1 md:p-1.5 flex flex-wrap items-start justify-between gap-x-1 pointer-events-none">
                     <span className={`text-[15px] md:text-base font-semibold leading-none h-[26px] min-w-[26px] flex items-center ${dk === today ? 'justify-center rounded-full brand-fill' : 'text-gray-900 dark:text-gray-50'}`}>{date.getDate()}</span>
-                    <span className="hidden md:block text-right text-[11px] leading-tight text-gray-600 dark:text-gray-300">
+                    <span className="hidden md:block ml-auto max-w-full text-right text-[11px] leading-tight text-gray-600 dark:text-gray-300">
                       {info.hebrewDate}
                       {special.map(s => <span key={s} className="block font-semibold text-amber-800 dark:text-amber-300">{s}</span>)}
                     </span>
                     {special.length > 0 && <span className="md:hidden mt-2 mr-0.5 h-1.5 w-1.5 rounded-full bg-amber-600 dark:bg-amber-300" />}
                   </span>
-                  {schoolDayMap?.[dk] && <span className="hidden md:block mt-auto pt-1 text-[11px] text-gray-600 dark:text-gray-400">Day {schoolDayMap[dk]}</span>}
-                </button>
+                </React.Fragment>
               )
             })}
 
-            {/* Space for the dates, so the bars start beneath them */}
-            <div style={{ gridRow: 1, gridColumn: '1 / -1' }}  className={`date-space h-[30px] ${crowded ? 'md:h-[58px]' : 'md:h-[44px]'} pointer-events-none`} />
             {lanes.flatMap((lane, l) => lane.map(b => (
               <button
                 key={b.key} onClick={() => onOpenModal(b.firstDate)} tabIndex={-1} aria-hidden="true"
