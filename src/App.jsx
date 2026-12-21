@@ -26,7 +26,8 @@ import CalendarManagerModal from './components/CalendarManagerModal.jsx'
 import './utils/errorLog.js'
 
 const VIEW_KEY = 'yayoe-view'
-const savedView = () => { try { return localStorage.getItem(VIEW_KEY) === 'year' ? 'year' : 'month' } catch { return 'month' } }
+// The year view, with its filled boxes, is what people know; the month view is one click away
+const savedView = () => { try { return localStorage.getItem(VIEW_KEY) === 'month' ? 'month' : 'year' } catch { return 'year' } }
 
 /** This month if it is in the school year, otherwise August. */
 const startingMonth = (months) => {

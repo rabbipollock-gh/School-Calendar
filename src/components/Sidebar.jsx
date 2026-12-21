@@ -3,6 +3,8 @@ import { useCalendar } from '../context/CalendarContext.jsx'
 import { countSchoolDays } from '../utils/schoolDays.js'
 import Icon from './Icon.jsx'
 
+const LOGO_SHAPE = { circle: 'rounded-full', rounded: 'rounded-2xl', square: 'rounded-none' }
+
 const action = 'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-gray-200 dark:border-gray-600 text-sm font-medium text-gray-900 dark:text-gray-50 hover:bg-gray-100 dark:hover:bg-gray-700 transition'
 
 /** "**Friday:** 1 PM" → Friday: in bold */
@@ -32,6 +34,17 @@ export default function Sidebar({ onOpenCategories, onOpenSettings, onOpenHolida
 
   return (
     <aside id="app-sidebar" className="hidden lg:block w-64 shrink-0 bg-white dark:bg-gray-800 border-l border-gray-200 dark:border-gray-700 overflow-y-auto">
+      {/* The school's logo, large, as it was before the new look */}
+      <div className="px-4 pt-5 pb-4 text-center text-white" style={{ backgroundColor: 'var(--color-primary)' }}>
+        {schoolInfo.logo && (
+          <img
+            src={schoolInfo.logo} alt=""
+            className={`mx-auto mb-3 h-20 w-20 object-cover bg-white border-2 border-white/40 shadow-lg ${LOGO_SHAPE[settings.logoShape] || LOGO_SHAPE.circle}`}
+          />
+        )}
+        <p className="font-bold text-sm leading-snug">{schoolInfo.name || 'School name'}</p>
+        <p className="text-xs mt-1 opacity-85">{(settings.academicYear || '').replace('-', '–')}{settings.hebrewYear ? ` · ${settings.hebrewYear}` : ''}</p>
+      </div>
       {!readOnly && (
         <div className="p-4 space-y-2 border-b border-gray-200 dark:border-gray-700">
           {settings.plannedFrom && (
